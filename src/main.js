@@ -256,7 +256,10 @@ function heroStats(app, uid) {
   let tries = 0;
   const tick = () => {
     const l = peek("profs:" + uid);
-    if (Array.isArray(l)) return show([[l.length, t("heroUniProfs"), "up:" + uid], [l.reduce((a, p) => a + (p.s.n || 0), 0), t("heroUniRevs"), "ur:" + uid]]);
+    if (Array.isArray(l)) {
+      const nr = l.reduce((a, p) => a + (p.s.n || 0), 0);
+      return show(l.length ? [[l.length, t("heroUniProfs"), "up:" + uid], [nr || null, t("heroUniRevs"), "ur:" + uid]] : []);
+    }
     if (box.isConnected && tries++ < 60) setTimeout(tick, 250);
   };
   tick();
