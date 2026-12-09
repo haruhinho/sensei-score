@@ -196,7 +196,7 @@ function renderHome(app) {
   if (S.lastUni && !uniById(S.lastUni)) S.lastUni = null;
   if (S.lastUni && !S.changingUni) return renderFind(app, S.lastUni);
   const empty = allUnis().length === 0;
-  app.innerHTML = `<section class="home"><div class="logo">${esc(t("brand"))}</div>
+  app.innerHTML = `<section class="home">${heroHead("home")}
     ${S.lastUni ? `<div class="fixed"><span class="k">${esc(t("changingUni"))}</span><button class="chg" id="cancelchg">${esc(t("keepUni", uName(uniById(S.lastUni))))}</button></div>` : `<div class="fixed ph0" aria-hidden="true"></div>`}
     <label for="uniq">${esc(t("enterUni"))}</label>
     <input id="uniq" class="line" type="text" autocomplete="off">
@@ -212,14 +212,98 @@ function renderHome(app) {
   };
   kbNav(inp, out, () => goUniResults("p", inp.value));
   const c = $("#cancelchg"); if (c) c.onclick = () => { S.changingUni = false; render(); };
+  heroStats(app, null); typePh(inp, () => allUnis().map(uName));
   inp.focus({ preventScroll: true });
+}
+
+/* ===================================================================
+   トップの演出：ロゴの文字が順に現れ、採点の赤ペンのような3色の線を引く。
+   掲載数を数え上げ、入力欄の例を打ち込むように入れ替える。
+   描き直されても途中から続くように、最初に表示した時刻からの経過時間で合わせる
+   =================================================================== */
+const REDUCE = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+function heroHead() {
+  if (!S.heroAt) S.heroAt = performance.now();
+  const el = performance.now() - S.heroAt, play = el < 3200 && !REDUCE();
+  let i = 0;
+  const chars = [...t("brand")].map(ch => (ch === " " ? `<span class="sp"> </span>` : `<span style="--i:${i++}">${esc(ch)}</span>`)).join("");
+  return `<div class="hero${play ? " play" : ""}" style="--off:-${Math.round(el)}ms">
+    <div class="logo" role="img" aria-label="${esc(t("brand"))}"><span class="chars" aria-hidden="true">${chars}</span></div>
+    <svg class="pen" viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true"><path class="p1" pathLength="100" d="M4 9 C 36 4, 66 12, 100 8"/><path class="p2" pathLength="100" d="M102 8 C 136 4, 166 12, 200 7"/><path class="p3" pathLength="100" d="M202 7 C 236 3, 266 11, 296 6"/></svg>
+    <p class="tag">${esc(t("heroTag"))}</p>
+    <div class="hstats" id="hstats" aria-live="off"></div>
+  </div>`;
+}
+let countsP = null;
+const getCounts = () => (countsP ||= Promise.all([
+  sb.from("professors").select("id", { count: "exact", head: true }),
+  sb.from("reviews_public").select("id", { count: "exact", head: true }),
+]).then(([a, b]) => ({ p: a.count || 0, r: b.error ? null : b.count || 0 })).catch(() => null));
+function heroStats(app, uid) {
+  const box = app.querySelector("#hstats"); if (!box) return;
+  const show = items => {
+    if (!box.isConnected) return;
+    box.innerHTML = items.filter(([n]) => n != null).map(([n, l, k]) => `<span class="hs"><b data-to="${n}" data-k="${k}">0</b>${esc(l)}</span>`).join("");
+    countUp(box);
+  };
+  if (!uid) {
+    const nu = allUnis().length;
+    show([[nu, t("heroUnis"), "u"]]);
+    getCounts().then(c => c && show([[nu, t("heroUnis"), "u"], [c.p, t("heroProfs"), "p"], [c.r, t("heroRevs"), "r"]]));
+    return;
+  }
+  // 大学を選んだ後：その大学の先生の数と評価の数（名簿が届くまで少し待つ）
+  let tries = 0;
+  const tick = () => {
+    const l = peek("profs:" + uid);
+    if (Array.isArray(l)) return show([[l.length, t("heroUniProfs"), "up:" + uid], [l.reduce((a, p) => a + (p.s.n || 0), 0), t("heroUniRevs"), "ur:" + uid]]);
+    if (box.isConnected && tries++ < 60) setTimeout(tick, 250);
+  };
+  tick();
+}
+function countUp(root) {
+  S.cnt = S.cnt || {};
+  root.querySelectorAll("[data-to]").forEach(el => {
+    const to = Number(el.dataset.to), k = el.dataset.k, from = S.cnt[k] ?? 0;
+    S.cnt[k] = to;
+    const fmt = v => Math.round(v).toLocaleString(S.LANG === "en" ? "en-US" : "ja-JP");
+    if (from === to || REDUCE()) { el.textContent = fmt(to); return; }
+    const t0 = performance.now(), dur = 1400;
+    const step = now => {
+      if (!el.isConnected) return;
+      const x = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - x, 4);
+      el.textContent = fmt(from + (to - from) * e);
+      if (x < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+/* 入力欄の例を、打ち込んでは消すように入れ替える（何か入力したら止める） */
+function typePh(inp, poolFn) {
+  const pick = () => { const pool = poolFn().filter(Boolean); return pool.length ? pool[Math.floor(Math.random() * pool.length)] : ""; };
+  const ph = v => t(inp.id === "uniq" ? "phUni" : "phProf", v);
+  if (REDUCE()) { const v = pick(); if (v) inp.placeholder = ph(v); return; }
+  let word = "", n = 0, dir = 1, wait = 900;
+  const loop = () => {
+    if (!inp.isConnected) return;
+    if (inp.value) { inp.placeholder = ""; return setTimeout(loop, 600); }
+    if (!word) { word = pick(); n = 0; dir = 1; if (!word) return setTimeout(loop, 400); }
+    const chars = [...word];
+    n += dir;
+    inp.placeholder = n > 0 ? ph(chars.slice(0, n).join("")) : "";
+    let d = dir > 0 ? 110 + Math.random() * 70 : 45;
+    if (dir > 0 && n >= chars.length) { dir = -1; d = 2200; }
+    else if (dir < 0 && n <= 0) { word = ""; d = 500; }
+    setTimeout(loop, d);
+  };
+  setTimeout(loop, wait);
 }
 
 function renderFind(app, uid) {
   const u = uniById(uid);
   if (!u) { S.lastUni = null; app.innerHTML = notFound(); return; }
   const profs = profsOf(uid);
-  app.innerHTML = `<section class="home"><div class="logo">${esc(t("brand"))}</div>
+  app.innerHTML = `<section class="home">${heroHead("uni")}
     <div class="fixed"><span class="k">${esc(t("uni"))}</span><a class="v" href="#school.${esc(uid)}" title="${esc(t("seeSchool", uName(u)))}">${esc(uName(u))}</a><button class="chg" id="chg">${esc(t("change"))}</button></div>
     <label for="profq">${esc(t("enterProf"))}</label>
     <input id="profq" class="line" type="text" autocomplete="off" value="${esc(S.pendingTeacher)}">
@@ -243,6 +327,7 @@ function renderFind(app, uid) {
   inp.oninput = draw;
   kbNav(inp, out, () => goResults(uid, inp.value));
   draw();
+  heroStats(app, uid); typePh(inp, () => { const l = peek("profs:" + uid); return Array.isArray(l) ? l.map(pName) : []; });
   inp.focus({ preventScroll: true });
 }
 
@@ -563,7 +648,7 @@ function renderRate(app, pid) {
   if (p === undefined) { app.innerHTML = LOADING(); return; }
   if (!p) { app.innerHTML = notFound(); return; }
   const u = uniById(p.uni) || { id: p.uni };
-  if (S.AUTH !== "in") { app.innerHTML = `${crumb(["#p." + pid, "← " + pName(p)])}<div class="notice"><b>${esc(t("needLoginRate"))}</b>${loginLink()}</div>`; return; }
+  if (S.AUTH !== "in") { app.innerHTML = `${crumb(["#p." + pid, "← " + pName(p)])}<div class="notice"><b>${esc(t("needLoginRate"))}</b>${loginLink()}</div>`; autoAuth(); return; }
   // 同じ先生へのレビューは1アカウント（1メールアドレス）につき1件まで
   const mine = need("myrev:" + pid, async () => { const { data, error } = await sb.from("reviews").select("id").eq("professor_id", pid).eq("user_id", S.MYID).limit(1); if (error) throw error; return data.length > 0; });
   if (mine === undefined) { app.innerHTML = LOADING(); return; }
@@ -695,7 +780,7 @@ function renderAll(app, uid) {
 function renderAdd(app, uid) {
   const u = uniById(uid);
   if (!u) { app.innerHTML = notFound(); return; }
-  if (S.AUTH !== "in") { app.innerHTML = `${crumb(["#u." + uid, "← " + uName(u)])}<div class="notice"><b>${esc(t("needLoginAdd"))}</b>${loginLink()}</div>`; return; }
+  if (S.AUTH !== "in") { app.innerHTML = `${crumb(["#u." + uid, "← " + uName(u)])}<div class="notice"><b>${esc(t("needLoginAdd"))}</b>${loginLink()}</div>`; autoAuth(); return; }
   // 検索欄に入れた名前を、姓と名に分けて最初から入れておく
   const pre = String(S.addPrefill || "").trim(), parts = pre.split(/[\s　]+/);
   const preJa = hasJa(pre) ? parts : ["", ""], preEn = !hasJa(pre) && pre ? (parts.length > 1 ? [parts[parts.length - 1], parts.slice(0, -1).join(" ")] : [pre, ""]) : ["", ""];
@@ -750,7 +835,7 @@ function renderAdd(app, uid) {
   };
 }
 function renderAddUni(app) {
-  if (S.AUTH !== "in") { app.innerHTML = `${crumb(["#home", t("top")], [null, t("addUniTitle")])}<div class="notice"><b>${esc(t("needLoginAddUni"))}</b>${loginLink()}</div>`; return; }
+  if (S.AUTH !== "in") { app.innerHTML = `${crumb(["#home", t("top")], [null, t("addUniTitle")])}<div class="notice"><b>${esc(t("needLoginAddUni"))}</b>${loginLink()}</div>`; autoAuth(); return; }
   const pre = S.addUniPrefill, preJa = hasJa(pre) ? pre : "", preEn = hasJa(pre) ? "" : pre;
   if (!S.form || S.form.kind !== "adduni") S.form = { kind: "adduni" };
   app.innerHTML = `${crumb(["#home", t("top")], [null, t("addUniTitle")])}
@@ -848,7 +933,7 @@ function renderSchool(app, uid) {
 }
 function renderSRate(app, uid) {
   const u = uniById(uid); if (!u) { app.innerHTML = notFound(); return; }
-  if (S.AUTH !== "in") { app.innerHTML = `${crumb(["#school." + uid, "← " + t("schoolEvalOf", uName(u))])}<div class="notice"><b>${esc(t("needLoginSchool"))}</b>${loginLink()}</div>`; return; }
+  if (S.AUTH !== "in") { app.innerHTML = `${crumb(["#school." + uid, "← " + t("schoolEvalOf", uName(u))])}<div class="notice"><b>${esc(t("needLoginSchool"))}</b>${loginLink()}</div>`; autoAuth(); return; }
   // 大学の評価は1つの大学につき1人1件まで
   const mine = need("mysr:" + uid, async () => { const { data, error } = await sb.from("school_ratings").select("id").eq("university_id", uid).eq("user_id", S.MYID).limit(1); if (error) throw error; return data.length > 0; });
   if (mine === undefined) { app.innerHTML = LOADING(); return; }
@@ -947,7 +1032,7 @@ function renderExamForm(app, pid) {
   const p = profById(pid);
   if (p === undefined) { app.innerHTML = LOADING(); return; }
   if (!p) { app.innerHTML = notFound(); return; }
-  if (S.AUTH !== "in") { app.innerHTML = `${crumb(["#p." + pid, "← " + pName(p)])}<div class="notice"><b>${esc(t("needLoginExam"))}</b>${loginLink()}</div>`; return; }
+  if (S.AUTH !== "in") { app.innerHTML = `${crumb(["#p." + pid, "← " + pName(p)])}<div class="notice"><b>${esc(t("needLoginExam"))}</b>${loginLink()}</div>`; autoAuth(); return; }
   const u = uniById(p.uni) || { id: p.uni }, thisYear = new Date().getFullYear();
   if (!S.form || S.form.kind !== "exam" || S.form.pid !== pid) S.form = { kind: "exam", pid, course: "", year: String(thisYear), term: null, ekind: null, imgs: [], text: "", a1: false, a2: false };
   const f = S.form, rs = peek("revs:" + pid);
@@ -1198,16 +1283,41 @@ const authErr = (error, su) => {
   return su ? t("authFailS") : t("authFail");
 };
 
-function renderLogin(app, mode) {
+/* ログイン・新規登録のポップアップ（ログインしていない人がログインのリンクを押したとき・ログインが必要な画面を開いたとき） */
+let authBox = null;
+function openAuth(mode) {
+  if (!authBox || !authBox.isConnected) {
+    authBox = modal(`<div class="mbox authm"><button type="button" class="mclose" data-close aria-label="${esc(t("close"))}">×</button><div class="authin"></div></div>`, "modal authmodal");
+  }
+  const inner = authBox.querySelector(".authin");
+  renderLogin(inner, mode, true);
+  const f = inner.querySelector("#lg-email, #rs-email"); if (f) f.focus({ preventScroll: true });
+}
+function closeAuth() { if (authBox && authBox.isConnected) authBox.close(); authBox = null; }
+function autoAuth() {
+  if (S.AUTH !== "guest" || (authBox && authBox.isConnected) || S.autoAuthFor === location.hash) return;
+  S.autoAuthFor = location.hash; openAuth("login");
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest('a[href="#login"],a[href="#signup"],a[href="#reset"]');
+  if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  if (S.AUTH === "in" || (route().v === "login" && !a.closest(".authmodal"))) return;
+  e.preventDefault(); openAuth(a.getAttribute("href").slice(1));
+});
+// 別の画面に移ったら、自動で開いたポップアップは閉じる
+window.addEventListener("hashchange", closeAuth);
+
+function renderLogin(app, mode, inModal) {
   if (mode === "newpw") return renderNewPw(app);
-  if (mode === "reset") return renderReset(app);
+  if (mode === "reset") return renderReset(app, inModal);
   const su = mode === "signup";
   if (S.AUTH === "in") { app.innerHTML = `<section class="auth-card"><h1>${esc(su ? t("signupTitle") : t("loginTitle"))}</h1><div class="notice"><b>${esc(t("signedInAs", (S.ME && S.ME.name) || t("signedIn")))}</b></div><a class="btn" href="#home">${esc(t("backTop"))}</a></section>`; return; }
   const note = S.authNote; S.authNote = "";
   app.innerHTML = `<section class="auth-card">
+    ${inModal ? `<h2 class="authh">${esc(t("brand"))}</h2><p class="small sub authlead">${esc(t("authWelcome"))}</p>` : ""}
     <div class="tabs" role="tablist"><a role="tab" href="#login" aria-selected="${!su}">${esc(t("loginTitle"))}</a><a role="tab" href="#signup" aria-selected="${su}">${esc(t("signupTitle"))}</a></div>
     ${note ? `<div class="notice"><b>${esc(note)}</b></div>` : ""}
-    ${su ? `<label class="agree"><input type="checkbox" id="lg-agree">${esc(t("agreeA"))}<a href="#terms">${esc(t("fTerms"))}</a>${esc(t("agreeB"))}<a href="#privacy">${esc(t("fPrivacy"))}</a>${esc(t("agreeC"))}</label>` : ""}
+    ${su ? `<label class="agree"><input type="checkbox" id="lg-agree">${esc(t("agreeA"))}<a href="#terms" target="_blank" rel="noopener">${esc(t("fTerms"))}</a>${esc(t("agreeB"))}<a href="#privacy" target="_blank" rel="noopener">${esc(t("fPrivacy"))}</a>${esc(t("agreeC"))}</label>` : ""}
     <button type="button" class="btn wide" id="lg-google">${esc(t("google"))}</button>
     <div class="or"><span>${esc(t("or"))}</span></div>
     <form id="lg-form" novalidate>
@@ -1219,10 +1329,11 @@ function renderLogin(app, mode) {
       ${su ? `<p class="small sub">${esc(t("signupMailNote"))} ${esc(t("signupNote"))}</p>` : `<p class="small"><a href="#reset">${esc(t("forgotPw"))}</a></p><p class="small sub">${esc(t("oldLinkUsers"))}</p>`}
       <div class="msg" id="lg-msg" aria-live="polite"></div>
     </form>
-    <p class="small sub"><a href="#privacy">${esc(t("pwSafetyLink"))}</a></p>
+    <p class="small sub"><a href="#privacy" target="_blank" rel="noopener">${esc(t("pwSafetyLink"))}</a></p>
     <p class="small switch">${su ? `${esc(t("haveAcct"))} <a href="#login">${esc(t("loginTitle"))}</a>` : `${esc(t("noAcct"))} <a href="#signup">${esc(t("signupTitle"))}</a>`}</p>
   </section>`;
   const msg = $("#lg-msg"), setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
+  const done = () => { toast(t("loggedIn")); if (inModal) closeAuth(); else go("home"); };
   const agreed = () => !su || $("#lg-agree").checked;
   bindPwUi(app, () => $("#lg-email").value);
   $("#lg-google").onclick = async () => {
@@ -1253,7 +1364,7 @@ function renderLogin(app, mode) {
           return;
         }
         $("#pw-cur").value = "";
-        toast(t("loggedIn")); go("home");
+        done();
         return;
       }
       const pw = $("#pw-new").value, pw2 = $("#pw-new2").value;
@@ -1264,14 +1375,14 @@ function renderLogin(app, mode) {
       // すでに登録済みのアドレスでは、登録済みかどうかを外に漏らさないよう、Supabase は空の結果を返す
       if (data && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) return setMsg(t("eRegistered"), 1);
       $("#pw-new").value = $("#pw-new2").value = "";
-      if (data && data.session) { toast(t("loggedIn")); go("home"); return; }
+      if (data && data.session) { done(); return; }
       app.querySelector("#lg-form").innerHTML = `<div class="notice"><b>${esc(t("confirmSent"))}</b><p class="small">${esc(t("confirmSentNote", em))}</p></div>`;
     } finally { S.busy = false; if (btn.isConnected) btn.disabled = false; }
   };
 }
 /* パスワードを忘れたとき：再設定用のメールを送る */
-function renderReset(app) {
-  app.innerHTML = `<section class="auth-card"><h1>${esc(t("resetTitle"))}</h1><p class="small">${esc(t("resetLead"))}</p>
+function renderReset(app, inModal) {
+  app.innerHTML = `<section class="auth-card"><h1 class="${inModal ? "authh" : ""}">${esc(t("resetTitle"))}</h1><p class="small">${esc(t("resetLead"))}</p>
     <form id="rs-form" novalidate><label class="lb small" for="rs-email"><b>${esc(t("emailL"))}</b></label>
     <input id="rs-email" type="email" autocomplete="email" class="box" maxlength="120">
     <button class="btn solid wide" type="submit" id="rs-send">${esc(t("resetSend"))}</button><div class="msg" id="rs-msg" aria-live="polite"></div></form>
@@ -1485,7 +1596,7 @@ function mePage(tb, from) {
   return sb.from(tb).select(cols, from ? undefined : { count: "exact" }).eq("created_by", S.MYID).order("created_at", { ascending: false }).order("id").range(from, from + ME_PAGE - 1);
 }
 function renderMe(app) {
-  if (S.AUTH !== "in") { app.innerHTML = `${crumb(["#home", t("top")], [null, t("me")])}<div class="notice"><b>${esc(t("needLoginRate"))}</b>${loginLink()}</div>`; return; }
+  if (S.AUTH !== "in") { app.innerHTML = `${crumb(["#home", t("top")], [null, t("me")])}<div class="notice"><b>${esc(t("needLoginRate"))}</b>${loginLink()}</div>`; autoAuth(); return; }
   const d = need("me", loadMe), claims = need("myclaims", L.myClaims), vps = myVerified();
   if (d === undefined) { app.innerHTML = LOADING(); return; }
   if (isErr(d)) { app.innerHTML = LOADFAIL(); return; }
@@ -1502,24 +1613,41 @@ function renderMe(app) {
   };
   const pn = id => { const x = d.names[id]; return x ? pName(x) : "—"; };
   const hiddenMark = r => (r.status === "hidden" ? `・<span class="sub">${esc(t("adminHidden"))}</span>` : "");
-  const prov = S.ME && S.ME.provider === "google" ? t("meLoginGoogle") : t("meLoginEmail");
+  const me = S.ME || {}, google = me.provider === "google";
+  const prov = google ? t("meLoginGoogle") : t("meLoginEmail");
+  const dt = v => { const x = new Date(v); return v && !isNaN(x) ? `${fmtDate(v)} ${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")}` : "—"; };
+  let theme = "auto"; try { theme = localStorage.getItem("kohyo.theme") || "auto"; } catch {}
+  const stat = (n, l) => `<div class="mestat"><b>${n.toLocaleString()}</b><span>${esc(l)}</span></div>`;
   app.innerHTML = `${crumb(["#home", t("top")], [null, t("me")])}
   <section class="title"><h1>${esc(t("me"))}</h1><p>${esc(t("meLead"))}</p></section>
-  <dl class="dl">
-    <dt>${esc(t("meAccount"))}</dt><dd><span id="me-name"></span>${Array.isArray(vps) && vps.length ? ` <span class="mark ok">${esc(t("verified"))}</span>` : ""}</dd>
+  <section class="mesec"><h2>${esc(t("meProfile"))}</h2>
+  <dl class="dl medl">
+    <dt>${esc(t("meName"))}</dt><dd><div class="meedit" id="me-namebox"><span id="me-name"></span>${Array.isArray(vps) && vps.length ? ` <span class="mark ok">${esc(t("verified"))}</span>` : ""}<button type="button" class="linkbtn" id="me-name-edit">${esc(t("meNameEdit"))}</button></div><p class="small sub">${esc(t("meNameNote"))}</p></dd>
+    <dt>${esc(t("meEmail"))}</dt><dd><div class="meedit"><span id="me-email"></span>${google ? "" : `<button type="button" class="linkbtn" id="me-email-edit">${esc(t("meEmailChange"))}</button>`}</div>${google ? `<p class="small sub">${esc(t("meEmailGoogle"))}</p>` : ""}${me.newEmail ? `<p class="small sub" id="me-newemail"></p>` : ""}</dd>
     <dt>${esc(t("meLoginBy"))}</dt><dd>${esc(prov)}</dd>
-    <dt>${esc(t("meLang"))}</dt><dd>${S.LANG === "en" ? "English" : "日本語"}</dd>
+    <dt>${esc(t("meSince"))}</dt><dd>${esc(me.created ? fmtDate(me.created) : "—")}</dd>
+    <dt>${esc(t("meLast"))}</dt><dd>${esc(dt(me.last))}</dd>
     ${c ? `<dt>${esc(t("meClaim"))}</dt><dd>${esc(ST[c.status] || "")}</dd>` : ""}
-  </dl>
+  </dl></section>
+  <section class="mesec"><h2>${esc(t("meStats"))}</h2><div class="mestats">${stat(d.rv.length, t("meReviews"))}${stat(d.sc.length, t("meSchools"))}${stat(d.ex.length, t("meExams"))}${stat(d.nPf, t("meAddedProfs"))}${stat(d.nUn, t("meAddedUnis"))}</div></section>
   ${sec(t("meReviews"), d.rv.length, d.rv.length ? mlist(d.rv.map(r => `<li><a href="#p.${esc(r.professor_id)}">${esc(pn(r.professor_id))}</a><span class="sub small">${esc(r.course)}・${Number(r.quality).toFixed(1)}・${fmtDate(r.created_at)}${hiddenMark(r)}</span><button class="del" data-mdel="review|${esc(r.id)}">${esc(t("del"))}</button></li>`)) : none)}
   ${sec(t("meSchools"), d.sc.length, d.sc.length ? mlist(d.sc.map(r => { const u = uniById(r.university_id); const avg = SCATS.reduce((a, [k]) => a + r[k], 0) / SCATS.length; return `<li><a href="#school.${esc(r.university_id)}">${esc(u ? uName(u) : "—")}</a><span class="sub small">${avg.toFixed(1)}・${fmtDate(r.created_at)}${hiddenMark(r)}</span><button class="del" data-mdel="school|${esc(r.id)}">${esc(t("del"))}</button></li>`; })) : none)}
   ${sec(t("meExams"), d.ex.length, d.ex.length ? mlist(d.ex.map(x => `<li><a href="#p.${esc(x.professor_id)}">${esc(pn(x.professor_id))}</a><span class="sub small">${esc(x.course)}・${x.year}${hiddenMark(x)}</span><button class="del" data-mdel="exam|${esc(x.id)}">${esc(t("del"))}</button></li>`)) : none)}
   ${sec(t("meAddedUnis"), d.nUn, d.un.length ? mlist(d.un.map(u => `<li><a href="#u.${esc(u.id)}">${esc(S.LANG === "en" ? u.name_en || u.name : u.name)}</a><button class="del" data-odel="uni|${esc(u.id)}">${esc(t("del"))}</button></li>`), "universities", d.nUn) : none)}
   ${sec(t("meAddedProfs"), d.nPf, d.pf.length ? mlist(d.pf.map(p => `<li><a href="#p.${esc(p.id)}">${esc(S.LANG === "en" ? p.name_en || p.name : p.name || p.name_en)}</a><span class="sub small">${esc(uniById(p.university_id) ? uName(uniById(p.university_id)) : "")}</span><button class="del" data-odel="prof|${esc(p.id)}">${esc(t("del"))}</button></li>`), "professors", d.nPf) : none)}
   ${sec(t("meRequests"), d.nRep + d.nRem, `<p class="small">${esc(t("meReported", d.nRep))}　${esc(t("meRemovals", d.nRem))}</p>${d.rems.length ? `<ul class="melist">${d.rems.map(r => `<li><span>${esc(str(r.target, 60))}</span><span class="sub small">${esc((t("scopes") || {})[r.scope] || "")}・${fmtDate(r.created_at)}</span><span class="mark ${r.status === "done" ? "ok" : "warn"}">${esc(r.status === "done" ? t("stDone") : t("stOpen"))}</span></li>`).join("")}</ul>` : ""}`)}
-  ${S.ME && S.ME.provider !== "google" ? `<section class="mesec"><h2>${esc(t("mePwTitle"))}</h2><p class="small">${esc(t("mePwLead"))}</p><div><a class="btn" href="#newpw">${esc(t("mePwChange"))}</a></div></section>` : ""}
-  <section class="mesec"><h2>${esc(t("signOut"))}</h2><p class="small">${esc(t("meOutLead"))}</p><div><button class="btn" id="me-out">${esc(t("signOut"))}</button></div></section>
-  <section class="mesec danger"><h2>${esc(t("leaveTitle"))}</h2><p class="small">${esc(t("leaveLead"))}</p><div><button class="btn" id="me-leave">${esc(t("leave"))}</button></div></section>`;
+  <section class="mesec"><h2>${esc(t("meSettings"))}</h2>
+  <dl class="dl medl">
+    <dt><label for="me-lang">${esc(t("meLang"))}</label></dt><dd><select id="me-lang" class="mesel"><option value="ja"${S.LANG === "ja" ? " selected" : ""}>日本語</option><option value="en"${S.LANG === "en" ? " selected" : ""}>English</option></select></dd>
+    <dt><label for="me-theme">${esc(t("meTheme"))}</label></dt><dd><select id="me-theme" class="mesel">${[["auto", "themeAuto"], ["light", "themeLight"], ["dark", "themeDark"]].map(([v, k]) => `<option value="${v}"${theme === v ? " selected" : ""}>${esc(t(k))}</option>`).join("")}</select></dd>
+  </dl></section>
+  <section class="mesec"><h2>${esc(t("meSecurity"))}</h2>
+    ${google ? "" : `<div class="merow"><div><b>${esc(t("mePwTitle"))}</b><p class="small sub">${esc(t("mePwLead"))}</p></div><a class="btn sm" href="#newpw">${esc(t("mePwChange"))}</a></div>`}
+    <div class="merow"><div><b>${esc(t("signOut"))}</b><p class="small sub">${esc(t("meOutLead"))}</p></div><button class="btn sm" id="me-out">${esc(t("signOut"))}</button></div>
+    <div class="merow"><div><b>${esc(t("meOutAll"))}</b><p class="small sub">${esc(t("meOutAllLead"))}</p></div><button class="btn sm" id="me-outall">${esc(t("meOutAll"))}</button></div>
+  </section>
+  <section class="mesec"><h2>${esc(t("meData"))}</h2><div class="merow"><p class="small sub">${esc(t("meDataLead"))}</p><button class="btn sm" id="me-data">${esc(t("meDataBtn"))}</button></div></section>
+  <section class="mesec danger"><h2>${esc(t("leaveTitle"))}</h2><div class="merow"><p class="small">${esc(t("leaveLead"))}</p><button class="btn sm" id="me-leave">${esc(t("leave"))}</button></div></section>`;
   $("#me-name").textContent = (S.ME && S.ME.name) || t("signedIn");
   app.querySelectorAll(".memore").forEach(b => (b.onclick = () => {
     const ul = b.previousElementSibling, rest = [...ul.querySelectorAll("[data-more]")];
@@ -1547,7 +1675,70 @@ function renderMe(app) {
   }));
   app.querySelectorAll("[data-odel]").forEach(b => (b.onclick = () => { const [k, id] = b.dataset.odel.split("|"); deleteOwn(k, id); }));
   $("#me-out").onclick = async () => { await sb.auth.signOut(); toast(t("signedOut")); go("home"); };
+  $("#me-outall").onclick = async () => {
+    if (!(await askConfirm({ title: t("cfOutAll"), body: t("meOutAllLead"), ok: t("cfOutAllOk"), danger: false }))) return;
+    await sb.auth.signOut({ scope: "global" }).catch(() => sb.auth.signOut()); toast(t("signedOut")); go("home");
+  };
   $("#me-leave").onclick = openLeave;
+  $("#me-email").textContent = me.email || "—";
+  const ne = $("#me-newemail"); if (ne) ne.textContent = t("meEmailPending", me.newEmail);
+  const ee = $("#me-email-edit"); if (ee) ee.onclick = openEmailChange;
+  $("#me-name-edit").onclick = () => editName();
+  $("#me-lang").onchange = e => setLang(e.target.value);
+  $("#me-theme").onchange = e => { const v = e.target.value; try { localStorage.setItem("kohyo.theme", v); } catch {} applyTheme(v); };
+  $("#me-data").onclick = e => downloadMyData(e.target);
+}
+/* マイページ：表示名の変更（Google の名前とは別に保存するので、次に Google でログインしても上書きされない） */
+function editName() {
+  const box = $("#me-namebox"); if (!box) return;
+  box.innerHTML = `<form class="meform" id="me-nameform" novalidate><input id="me-namein" class="box" maxlength="30" autocomplete="nickname"><button class="btn sm solid" type="submit">${esc(t("meNameSave"))}</button><button class="btn sm" type="button" id="me-namecancel">${esc(t("cancel"))}</button></form><div class="msg ng small" id="me-namemsg"></div>`;
+  const inp = $("#me-namein"); inp.value = (S.ME && S.ME.name) || ""; inp.focus(); inp.select();
+  $("#me-namecancel").onclick = () => render();
+  $("#me-nameform").onsubmit = async e => {
+    e.preventDefault();
+    const v = inp.value.replace(/\s+/g, " ").trim();
+    if (!v || [...v].length > 30) { $("#me-namemsg").textContent = t("eMeName"); return; }
+    const { data, error } = await sb.auth.updateUser({ data: { display_name: v } });
+    if (error) { $("#me-namemsg").textContent = t("postFail"); return; }
+    if (data && data.user) setMe(data.user);
+    renderAuth(); toast(t("meNameSaved")); render();
+  };
+}
+/* マイページ：メールアドレスの変更（新しいアドレスに確認のメールを送る） */
+function openEmailChange() {
+  const v = modal(`<form class="mbox" novalidate><h2>${esc(t("emChangeTitle"))}</h2><p class="small">${esc(t("emChangeLead"))}</p>
+    <label class="lb small" for="em-new"><b>${esc(t("emNewL"))}</b></label><input id="em-new" type="email" class="box" autocomplete="email" maxlength="120" spellcheck="false" autocapitalize="off">
+    <div class="row"><button class="btn solid" type="submit" id="em-send">${esc(t("emSend"))}</button><button class="btn" type="button" data-close>${esc(t("cancel"))}</button></div><div class="msg" id="em-msg" aria-live="polite"></div></form>`);
+  const f = v.querySelector("form"), msg = v.querySelector("#em-msg"), setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
+  v.querySelector("#em-new").focus();
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const em = v.querySelector("#em-new").value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return setMsg(t("eEmail"), 1);
+    if (S.ME && em.toLowerCase() === String(S.ME.email).toLowerCase()) return setMsg(t("emSame"), 1);
+    const btn = v.querySelector("#em-send"); btn.disabled = true;
+    const { error } = await sb.auth.updateUser({ email: em }, { emailRedirectTo: location.origin + location.pathname });
+    btn.disabled = false;
+    if (error) return setMsg(authErr(error), 1);
+    f.innerHTML = `<h2>${esc(t("emChangeTitle"))}</h2><div class="notice"><b></b></div><div class="row"><button class="btn" type="button" data-close>${esc(t("close"))}</button></div>`;
+    f.querySelector("b").textContent = t("emSent", em);
+  };
+}
+/* マイページ：自分の投稿をまとめて JSON で保存する */
+async function downloadMyData(btn) {
+  btn.disabled = true;
+  try {
+    const mine = tb => sb.from(tb).select("*").eq("user_id", S.MYID).order("created_at", { ascending: false }).then(r => { if (r.error) throw r.error; return r.data; });
+    const [reviews, school_ratings, exams] = await Promise.all([mine("reviews"), mine("school_ratings"), mine("exams")]);
+    const me = S.ME || {};
+    const out = { exported_at: new Date().toISOString(), account: { email: me.email, display_name: me.name, login: me.provider, created_at: me.created }, reviews, school_ratings, exams };
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }));
+    a.download = `sensei-score-mydata-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast(t("meDataDone"));
+  } catch (e) { console.error(e); toast(t("loadFail")); }
+  finally { btn.disabled = false; }
 }
 function openLeave() {
   const v = modal(`<form class="mbox" novalidate><h2>${esc(t("leaveTitle"))}</h2><p class="small">${esc(t("leaveLead"))}</p>
@@ -1655,7 +1846,7 @@ function renderAdmin(app) {
   <section><div class="tabs"><button aria-selected="true">${esc(t("pimpTitle"))}</button></div>
     <p class="small">${esc(t("pimpLead"))}</p>
     <p class="small sub">${esc(t("pimpCols"))}</p>
-    <div class="row"><input type="file" id="pimp-file" accept=".csv,text/csv"></div>
+    <div class="row"><input type="file" id="pimp-file" accept=".csv,text/csv" multiple></div>
     <div class="row"><button class="btn sm solid" id="pimp-run" disabled>${esc(t("importRun"))}</button><span class="msg" id="pimp-msg"></span></div>
     <div class="small" id="pimp-detail"></div>
   </section>
@@ -1802,7 +1993,7 @@ function setupProfImport() {
   const fi = $("#pimp-file"), run = $("#pimp-run"), msg = $("#pimp-msg"), det = $("#pimp-detail");
   let plan = [], upds = [];
   fi.onchange = async () => {
-    const file = fi.files[0]; run.disabled = true; plan = []; det.innerHTML = ""; if (!file) return;
+    const files = [...fi.files]; run.disabled = true; plan = []; upds = []; det.innerHTML = ""; if (!files.length) return;
     msg.classList.remove("ng"); msg.textContent = t("loading");
     if (await appIsStale()) {
       msg.textContent = t("staleApp"); msg.classList.add("ng");
@@ -1811,15 +2002,25 @@ function setupProfImport() {
       return;
     }
     try {
-      const res = await planProfImport(await readCsvFile(file));
-      if (res.error) { msg.textContent = t(res.error); msg.classList.add("ng"); return; }
-      plan = res.add; upds = res.upd;
-      msg.textContent = t("pimpParsed", res.add.length) + (upds.length ? "　" + t("pimpUpd", upds.length) : "");
+      // 複数のファイルは順に読み、同じ先生が別のファイルにいても1回だけ追加する（登録済みの名簿をファイル間で共有）
+      const st = { existing: {}, upd: new Map() }, unknown = new Set(), bad = [], perFile = [];
+      let dup = 0;
+      for (const [i, file] of files.entries()) {
+        if (files.length > 1) msg.textContent = t("pimpReading", i + 1, files.length);
+        const res = await planProfImport(await readCsvFile(file), st);
+        if (res.error) { perFile.push(`<div class="ng">${esc(file.name)}：${esc(t(res.error))}</div>`); continue; }
+        plan.push(...res.add); res.unknown.forEach(x => unknown.add(x)); bad.push(...res.bad); dup += res.dup;
+        if (files.length > 1) perFile.push(`<div>${esc(file.name)}：${esc(t("pimpParsed", res.add.length))}</div>`);
+      }
+      upds = [...st.upd.values()];
+      const unk = [...unknown];
+      msg.textContent = (files.length > 1 ? t("pimpFiles", files.length) + "　" : "") + t("pimpParsed", plan.length) + (upds.length ? "　" + t("pimpUpd", upds.length) : "");
       const ex = list => list.slice(0, 5).map(esc).join("、") + (list.length > 5 ? "…" : "");
       det.innerHTML = [
-        res.unknown.length ? `<div>${esc(t("pimpUnknown", res.unknown.length))}　<span class="sub">${ex(res.unknown)}</span></div>` : "",
-        res.dup ? `<div>${esc(t("pimpDup", res.dup))}</div>` : "",
-        res.bad.length ? `<div>${esc(t("pimpBad", res.bad.length))}　<span class="sub">${ex(res.bad)}</span></div>` : "",
+        perFile.length ? `<div class="pimpfiles">${perFile.join("")}</div>` : "",
+        unk.length ? `<div>${esc(t("pimpUnknown", unk.length))}　<span class="sub">${ex(unk)}</span></div>` : "",
+        dup ? `<div>${esc(t("pimpDup", dup))}</div>` : "",
+        bad.length ? `<div>${esc(t("pimpBad", bad.length))}　<span class="sub">${ex(bad)}</span></div>` : "",
       ].join("");
       run.disabled = !plan.length && !upds.length;
     } catch (e) { console.error(e); msg.textContent = t("reportFail"); msg.classList.add("ng"); }
@@ -1913,7 +2114,7 @@ function clearErr(el) {
   const host = el.closest(".namepair") || el, n = host.nextElementSibling;
   if (n && n.classList.contains("ferr")) n.remove();
 }
-async function planProfImport(rows) {
+async function planProfImport(rows, st = { existing: {}, upd: new Map() }) {
   const clean = v => String(v || "").trim();
   let hi = -1;
   for (let i = 0; i < Math.min(10, rows.length); i++) if (rows[i].some(c => /氏名|名前|教員名|^name$/i.test(clean(c)))) { hi = i; break; }
@@ -1928,7 +2129,7 @@ async function planProfImport(rows) {
   const di = find(/学部|学科|研究科|所属|部局|dept|department|faculty/i, /英|english/i);
   if (ui < 0 || (ni < 0 && ei < 0) || di < 0) return { error: "pimpNoHeader" };
   const unis = allUnis(), byId = new Map(unis.map(u => [u.id, u]));
-  const existing = {}, add = [], unknown = new Set(), bad = [], upd = new Map(); let dup = 0;
+  const existing = st.existing, upd = st.upd, add = [], unknown = new Set(), bad = []; let dup = 0;
   for (const r of rows.slice(hi + 1)) {
     if (!r.some(c => clean(c))) continue;
     const uv = clean(r[ui]);
@@ -1955,7 +2156,7 @@ async function planProfImport(rows) {
     add.push(row);
     existing[u.id].push({ name, en, kana });
   }
-  return { add, upd: [...upd.values()], unknown: [...unknown], bad, dup };
+  return { add, unknown: [...unknown], bad, dup };
 }
 function parseCsv(text) {
   const out = []; let row = [], cell = "", q = false;
@@ -2005,12 +2206,18 @@ function pickUnis(rows, withShort) {
 /* ===================================================================
    起動
    =================================================================== */
+function setMe(u) {
+  const md = u.user_metadata || {};
+  S.ME = {
+    name: md.display_name || md.full_name || md.name || u.email || "", provider: (u.app_metadata && u.app_metadata.provider) || "email",
+    email: u.email || "", newEmail: u.new_email || "", created: u.created_at || "", last: u.last_sign_in_at || "",
+  };
+}
 async function applySession(session) {
   S.SESSION = session; S.MYID = session ? session.user.id : null;
   if (!session) { S.AUTH = "guest"; S.ME = null; S.ISADMIN = false; S.CONSENTED = true; }
   else {
-    const u = session.user, md = u.user_metadata || {};
-    S.ME = { name: md.full_name || md.name || u.email || "", provider: (u.app_metadata && u.app_metadata.provider) || "email" };
+    setMe(session.user);
     S.AUTH = "in";
     const [{ data: adm }, { data: cons }] = await Promise.all([sb.rpc("is_admin"), sb.from("consents").select("terms_version").eq("user_id", S.MYID).maybeSingle()]);
     S.ISADMIN = !!adm;
@@ -2024,6 +2231,11 @@ async function applySession(session) {
   invalidate("myver", "myrep", "myclaims", "me", "admin", "revs", "replies", "exams", "school");
   renderAuth(); render();
 }
+function applyTheme(v) {
+  const r = document.documentElement;
+  if (v === "light" || v === "dark") r.dataset.theme = v; else delete r.dataset.theme;
+}
+try { applyTheme(localStorage.getItem("kohyo.theme")); } catch {}
 async function boot() {
   initBar(); paintStatic(); renderAuth();
   if (!configured) { render(); return; }
@@ -2041,7 +2253,10 @@ async function boot() {
   await applySession(data.session);
   sb.auth.onAuthStateChange((ev, session) => {
     if (ev === "PASSWORD_RECOVERY") { try { localStorage.removeItem("kohyo.reset"); } catch {} applySession(session).then(() => go("newpw")); return; }
-    if (ev === "SIGNED_IN" || ev === "SIGNED_OUT" || ev === "USER_UPDATED") { if ((session && session.user.id) !== S.MYID || ev === "SIGNED_OUT") applySession(session); }
+    if (ev === "SIGNED_IN" || ev === "SIGNED_OUT" || ev === "USER_UPDATED") {
+      if ((session && session.user.id) !== S.MYID || ev === "SIGNED_OUT") applySession(session);
+      else if (ev === "USER_UPDATED" && session) { S.SESSION = session; setMe(session.user); renderAuth(); if (route().v === "me" && !document.querySelector(".modal")) render(); }
+    }
     else if (ev === "TOKEN_REFRESHED") S.SESSION = session;
   });
 }

@@ -416,3 +416,59 @@ input.bad,select.bad{border-bottom-color:var(--bad)!important;border-bottom-widt
 .pwrules li::before{content:"・"}
 .pwrules li.ok{color:var(--ink)}
 .pwrules li.ok::before{content:"✓ ";color:var(--good)}
+/* トップの演出 */
+.hero{display:flex;flex-direction:column;align-items:center;margin-bottom:clamp(10px,2.5vh,22px)}
+.hero .logo{margin-bottom:0}
+.hero .chars span{display:inline-block}
+.hero .chars .sp{white-space:pre}
+.pen{width:min(250px,60%);height:12px;margin-top:12px;overflow:visible}
+.pen path{fill:none;stroke-width:4;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:0;vector-effect:non-scaling-stroke}
+.pen .p1{stroke:var(--good)}.pen .p2{stroke:var(--mid)}.pen .p3{stroke:var(--bad)}
+.hero .tag{margin:12px 0 0;font-size:13px;color:var(--sub);text-align:center;text-wrap:balance}
+.hstats{display:flex;gap:4px 18px;justify-content:center;flex-wrap:wrap;margin-top:8px;font-size:13px;color:var(--sub);min-height:32px;align-items:baseline}
+.hs b{font-family:var(--f-serif);font-weight:800;font-size:22px;color:var(--ink);margin-right:3px;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:no-preference){
+  .hero.play .chars span{animation:rise .75s cubic-bezier(.2,.85,.25,1) both;animation-delay:calc(var(--i,0) * 55ms + 120ms + var(--off,0ms))}
+  .hero.play .pen path{animation:draw .5s cubic-bezier(.5,0,.3,1) both}
+  .hero.play .pen .p1{animation-delay:calc(780ms + var(--off,0ms))}
+  .hero.play .pen .p2{animation-delay:calc(1060ms + var(--off,0ms))}
+  .hero.play .pen .p3{animation-delay:calc(1340ms + var(--off,0ms))}
+  .hero.play .tag{animation:fadeup .6s ease both;animation-delay:calc(1500ms + var(--off,0ms))}
+  .hero.play .hstats{animation:fadeup .6s ease both;animation-delay:calc(1650ms + var(--off,0ms))}
+  .authmodal{animation:bgin .18s ease both}
+  .authmodal .mbox{animation:popin .26s cubic-bezier(.2,.85,.25,1) both}
+}
+@keyframes rise{from{opacity:0;transform:translateY(.5em) rotate(-5deg);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
+@keyframes draw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@keyframes fadeup{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes bgin{from{opacity:0}to{opacity:1}}
+@keyframes popin{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+/* ログイン・新規登録のポップアップ */
+.authmodal .mbox.authm{max-width:440px;position:relative;padding:22px 22px 18px}
+.authm .auth-card{margin:0;gap:14px}
+.authm .authh{font-family:var(--f-serif);font-size:22px;padding-right:28px}
+.authm .authlead{margin:-6px 0 0}
+.mclose{position:absolute;top:8px;right:8px;background:none;border:0;font-size:26px;line-height:1;cursor:pointer;padding:4px 10px;color:var(--sub)}
+.mclose:hover{color:var(--ink)}
+@media (max-width:520px){
+  .authmodal{place-items:end center;padding:0}
+  .authmodal .mbox.authm{max-width:none;border-width:2px 0 0;max-height:92vh;max-height:92svh;padding-bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+}
+/* マイページ */
+.mestats{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px}
+.mestat{border:1px solid var(--rule);padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.mestat b{font-family:var(--f-serif);font-size:24px;font-weight:800;line-height:1.2}
+.mestat span{font-size:12px;color:var(--sub)}
+.meedit{display:flex;gap:6px 12px;align-items:baseline;flex-wrap:wrap}
+.medl dd p{margin:2px 0 0}
+.linkbtn{background:none;border:0;padding:0;font-size:13px;color:var(--sub);text-decoration:underline;cursor:pointer}
+.linkbtn:hover{color:var(--ink)}
+.meform{display:flex;gap:8px;flex-wrap:wrap;width:100%}
+.meform .box{flex:1 1 200px;padding:6px 10px;min-width:0}
+.mesel{border:1px solid var(--ink);background:var(--paper);padding:6px 8px;font-size:14px}
+.merow{display:flex;justify-content:space-between;align-items:center;gap:10px 20px;padding:10px 0;border-bottom:1px solid var(--rule);flex-wrap:wrap}
+.merow>div,.merow>p{flex:1 1 260px;min-width:0;margin:0}
+.merow p{margin:2px 0 0}
+.pimpfiles{display:flex;flex-direction:column;gap:2px;margin-bottom:6px}
+.pimpfiles .ng{color:var(--bad)}
+.mesec .dl{border-top:0}
