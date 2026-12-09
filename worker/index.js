@@ -54,4 +54,12 @@ export default {
     }
     return withSecurity(await env.ASSETS.fetch(request));
   },
+  // 週に1回：Brevo のキーで送信の記録を読む（メールは送らない）。90日使われないとキーが無効になるのを防ぐ
+  async scheduled(event, env, ctx) {
+    if (!env.BREVO_API_KEY) return;
+    ctx.waitUntil(fetch("https://api.brevo.com/v3/smtp/statistics/aggregatedReport?days=1", {
+      headers: { "api-key": env.BREVO_API_KEY, accept: "application/json" },
+    }).then(async r => { if (!r.ok) console.error("brevo keepalive failed", r.status, (await r.text()).slice(0, 200)); })
+      .catch(e => console.error("brevo keepalive error", e)));
+  },
 };
