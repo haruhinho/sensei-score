@@ -208,17 +208,17 @@ function renderHome(app) {
     const q = norm(inp.value);
     const hits = q ? allUnis().filter(u => uniMatches(u, q)).slice(0, 30) : [];
     out.innerHTML = hits.map(u => `<li><a href="#u.${esc(u.id)}"><span>${esc(uName(u))}${S.LANG === "en" && u.en ? `<span class="sub">　${esc(u.name)}</span>` : ""}</span><span class="sub">${esc(uPref(u))}</span></a></li>`).join("");
-    $("#uafter").innerHTML = q ? `<div class="addrow"><span class="sub small">${esc(t("addUniHint"))}</span><a class="btn sm" href="#adduni" data-addu="${esc(inp.value.trim())}">＋ ${esc(t("addUniBtn"))}</a></div>` : "";
+    $("#uafter").innerHTML = q ? `<div class="addrow"><a class="btn sm" href="#adduni" data-addu="${esc(inp.value.trim())}">＋ ${esc(t("addUniBtn"))}</a></div>` : "";
   };
   kbNav(inp, out, () => goUniResults("p", inp.value));
   const c = $("#cancelchg"); if (c) c.onclick = () => { S.changingUni = false; render(); };
-  heroStats(app, null); typePh(inp, () => allUnis().map(uName));
+  typePh(inp, () => allUnis().map(uName));
   inp.focus({ preventScroll: true });
 }
 
 /* ===================================================================
    トップの演出：ロゴの文字が順に現れ、採点の赤ペンのような3色の線を引く。
-   掲載数を数え上げ、入力欄の例を打ち込むように入れ替える。
+   入力欄の例を打ち込むように入れ替える。
    描き直されても途中から続くように、最初に表示した時刻からの経過時間で合わせる
    =================================================================== */
 const REDUCE = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -230,56 +230,7 @@ function heroHead() {
   return `<div class="hero${play ? " play" : ""}" style="--off:-${Math.round(el)}ms">
     <div class="logo" role="img" aria-label="${esc(t("brand"))}"><span class="chars" aria-hidden="true">${chars}</span></div>
     <svg class="pen" viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true"><path class="p1" pathLength="100" d="M4 9 C 36 4, 66 12, 100 8"/><path class="p2" pathLength="100" d="M102 8 C 136 4, 166 12, 200 7"/><path class="p3" pathLength="100" d="M202 7 C 236 3, 266 11, 296 6"/></svg>
-    <p class="tag">${esc(t("heroTag"))}</p>
-    <div class="hstats" id="hstats" aria-live="off"></div>
   </div>`;
-}
-let countsP = null;
-const getCounts = () => (countsP ||= Promise.all([
-  sb.from("professors").select("id", { count: "exact", head: true }),
-  sb.from("reviews_public").select("id", { count: "exact", head: true }),
-]).then(([a, b]) => ({ p: a.count || 0, r: b.error ? null : b.count || 0 })).catch(() => null));
-function heroStats(app, uid) {
-  const box = app.querySelector("#hstats"); if (!box) return;
-  const show = items => {
-    if (!box.isConnected) return;
-    box.innerHTML = items.filter(([n]) => n != null).map(([n, l, k]) => `<span class="hs"><b data-to="${n}" data-k="${k}">0</b>${esc(l)}</span>`).join("");
-    countUp(box);
-  };
-  if (!uid) {
-    const nu = allUnis().length;
-    show([[nu, t("heroUnis"), "u"]]);
-    getCounts().then(c => c && show([[nu, t("heroUnis"), "u"], [c.p || null, t("heroProfs"), "p"], [c.r || null, t("heroRevs"), "r"]]));
-    return;
-  }
-  // 大学を選んだ後：その大学の先生の数と評価の数（名簿が届くまで少し待つ）
-  let tries = 0;
-  const tick = () => {
-    const l = peek("profs:" + uid);
-    if (Array.isArray(l)) {
-      const nr = l.reduce((a, p) => a + (p.s.n || 0), 0);
-      return show(l.length ? [[l.length, t("heroUniProfs"), "up:" + uid], [nr || null, t("heroUniRevs"), "ur:" + uid]] : []);
-    }
-    if (box.isConnected && tries++ < 60) setTimeout(tick, 250);
-  };
-  tick();
-}
-function countUp(root) {
-  S.cnt = S.cnt || {};
-  root.querySelectorAll("[data-to]").forEach(el => {
-    const to = Number(el.dataset.to), k = el.dataset.k, from = S.cnt[k] ?? 0;
-    S.cnt[k] = to;
-    const fmt = v => Math.round(v).toLocaleString(S.LANG === "en" ? "en-US" : "ja-JP");
-    if (from === to || REDUCE()) { el.textContent = fmt(to); return; }
-    const t0 = performance.now(), dur = 1400;
-    const step = now => {
-      if (!el.isConnected) return;
-      const x = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - x, 4);
-      el.textContent = fmt(from + (to - from) * e);
-      if (x < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  });
 }
 /* 入力欄の例を、打ち込んでは消すように入れ替える（何か入力したら止める） */
 function typePh(inp, poolFn) {
@@ -330,7 +281,7 @@ function renderFind(app, uid) {
   inp.oninput = draw;
   kbNav(inp, out, () => goResults(uid, inp.value));
   draw();
-  heroStats(app, uid); typePh(inp, () => { const l = peek("profs:" + uid); return Array.isArray(l) ? l.map(pName) : []; });
+  typePh(inp, () => { const l = peek("profs:" + uid); return Array.isArray(l) ? l.map(pName) : []; });
   inp.focus({ preventScroll: true });
 }
 
@@ -360,10 +311,10 @@ function renderUniResults(app, m, q) {
   app.innerHTML = `${crumb(["#home", t("top")], [null, t("searchTop")])}
   <section class="title"><h1>${esc(t("resultsTitle", q))}</h1><p>${esc(t("uniResultsCount", list.length))}</p></section>
   ${list.length ? `<ul class="hits static">${list.map(u => `<li><a href="${href(u)}"><span>${esc(uName(u))}${S.LANG === "en" && u.en ? `<span class="sub">　${esc(u.name)}</span>` : ""}</span><span class="sub">${esc(uPref(u))}</span></a></li>`).join("")}</ul>` : `<div class="notice">${esc(t("noResults"))}</div>`}
-  <div class="addrow"><span class="sub small">${esc(t("addUniHint"))}</span><a class="btn sm" href="#adduni" data-addu="${esc(q)}">＋ ${esc(t("addUniBtn"))}</a></div>`;
+  <div class="addrow"><a class="btn sm" href="#adduni" data-addu="${esc(q)}">＋ ${esc(t("addUniBtn"))}</a></div>`;
 }
 const goResults = (uid, q) => { q = q.trim(); if (q && uid) { S.pendingTeacher = ""; go("find." + uid + "~" + q); } };
-const addProfLink = (uid, pre, dept) => `<div class="addrow"><span class="sub small">${esc(t("addProfHint"))}</span><a class="btn sm" href="#add.${esc(uid)}" data-addp="${esc(pre || "")}" data-addd="${esc(dept || "")}">＋ ${esc(t("addProfBtn"))}</a></div>`;
+const addProfLink = (uid, pre, dept) => `<div class="addrow"><a class="btn sm" href="#add.${esc(uid)}" data-addp="${esc(pre || "")}" data-addd="${esc(dept || "")}">＋ ${esc(t("addProfBtn"))}</a></div>`;
 document.addEventListener("click", e => {
   const a = e.target.closest("[data-addp]"); if (a) { S.addPrefill = a.dataset.addp || ""; S.addDept = a.dataset.addd || ""; }
   const u = e.target.closest("[data-addu]"); if (u) S.addUniPrefill = u.dataset.addu || "";
@@ -790,7 +741,7 @@ function renderAdd(app, uid) {
   if (!S.form || S.form.kind !== "add") S.form = { kind: "add" };
   const pair = (idA, idB, la, lb, va, vb, max) => `<div class="namepair"><label><span class="small sub">${esc(la)}</span><input id="${idA}" type="text" maxlength="${max}" value="${esc(va || "")}"></label><label><span class="small sub">${esc(lb)}</span><input id="${idB}" type="text" maxlength="${max}" value="${esc(vb || "")}"></label></div>`;
   app.innerHTML = `${crumb(["#home", t("top")], ["#u." + uid, uName(u)], [null, t("addProf")])}
-  <section class="title"><h1>${esc(t("addProf"))}</h1><p>${esc(t("addLead", uName(u)))}</p></section>
+  <section class="title"><h1>${esc(t("addProf"))}</h1></section>
   <form id="af" novalidate style="display:flex;flex-direction:column;gap:20px">
     <div class="sheet">
       <div class="q"><span class="lb">${esc(t("nameEn"))}<small>${esc(t("required"))}</small></span><div style="min-width:0">${pair("a-enf", "a-eng", t("famEn"), t("givEn"), fmtRoman(preEn[0]), fmtRoman(preEn[1]), 30)}<span class="small sub">${esc(t("enFmtHint"))}</span></div></div>
@@ -842,7 +793,7 @@ function renderAddUni(app) {
   const pre = S.addUniPrefill, preJa = hasJa(pre) ? pre : "", preEn = hasJa(pre) ? "" : pre;
   if (!S.form || S.form.kind !== "adduni") S.form = { kind: "adduni" };
   app.innerHTML = `${crumb(["#home", t("top")], [null, t("addUniTitle")])}
-  <section class="title"><h1>${esc(t("addUniTitle"))}</h1><p>${esc(t("addUniLead"))}</p></section>
+  <section class="title"><h1>${esc(t("addUniTitle"))}</h1></section>
   <form id="uf" novalidate style="display:flex;flex-direction:column;gap:20px">
     <div class="sheet">
       <div class="q"><label class="lb" for="u-ja">${esc(t("uniJa"))}<small>${esc(t("required"))}</small></label><div style="display:flex;flex-direction:column;gap:8px;min-width:0"><input id="u-ja" type="text" maxlength="60" value="${esc(preJa)}" placeholder="${esc(t("uniJaPh"))}"><span class="small sub">${esc(t("uniJaHint"))}</span></div></div>
@@ -1191,7 +1142,7 @@ function renderRemoval(app, pid) {
   if (f.done) { app.innerHTML = `${crumb(["#home", t("top")], [null, t("removalTitle")])}<div class="notice"><b>${esc(t("removalDone"))}</b></div>`; return; }
   const RO = t("roles"), SC = t("scopes");
   app.innerHTML = `${crumb(["#home", t("top")], ["#guidelines", t("guideTitle")], [null, t("removalTitle")])}
-  <section class="title"><h1>${esc(t("removalTitle"))}</h1><p>${esc(t("removalLead"))} <a href="#guidelines">${esc(t("guideTitle"))}</a></p></section>
+  <section class="title"><h1>${esc(t("removalTitle"))}</h1></section>
   <form id="rmf" novalidate style="display:flex;flex-direction:column;gap:20px">
     <div class="sheet">
       <div class="q"><label class="lb" for="r-name">${esc(t("rName"))}<small>${esc(t("required"))}</small></label><input id="r-name" type="text" maxlength="60" value="${esc(f.name)}"></div>
@@ -1317,7 +1268,7 @@ function renderLogin(app, mode, inModal) {
   if (S.AUTH === "in") { app.innerHTML = `<section class="auth-card"><h1>${esc(su ? t("signupTitle") : t("loginTitle"))}</h1><div class="notice"><b>${esc(t("signedInAs", (S.ME && S.ME.name) || t("signedIn")))}</b></div><a class="btn" href="#home">${esc(t("backTop"))}</a></section>`; return; }
   const note = S.authNote; S.authNote = "";
   app.innerHTML = `<section class="auth-card">
-    ${inModal ? `<h2 class="authh">${esc(t("brand"))}</h2><p class="small sub authlead">${esc(t("authWelcome"))}</p>` : ""}
+    ${inModal ? `<h2 class="authh">${esc(t("brand"))}</h2>` : ""}
     <div class="tabs" role="tablist"><a role="tab" href="#login" aria-selected="${!su}">${esc(t("loginTitle"))}</a><a role="tab" href="#signup" aria-selected="${su}">${esc(t("signupTitle"))}</a></div>
     ${note ? `<div class="notice"><b>${esc(note)}</b></div>` : ""}
     ${su ? `<label class="agree"><input type="checkbox" id="lg-agree">${esc(t("agreeA"))}<a href="#terms" target="_blank" rel="noopener">${esc(t("fTerms"))}</a>${esc(t("agreeB"))}<a href="#privacy" target="_blank" rel="noopener">${esc(t("fPrivacy"))}</a>${esc(t("agreeC"))}</label>` : ""}
@@ -1326,13 +1277,11 @@ function renderLogin(app, mode, inModal) {
     <form id="lg-form" novalidate>
       <label class="lb small" for="lg-email"><b>${esc(t("emailL"))}</b></label>
       <input id="lg-email" type="email" autocomplete="${su ? "email" : "username"}" class="box" maxlength="120" spellcheck="false" autocapitalize="off">
-      ${su ? `<p class="small sub">${esc(t("anyEmail"))}</p>` : ""}
-      ${su ? pwField("pw-new", "new-password", t("pwL")) + pwRuleList() + pwField("pw-new2", "new-password", t("pw2L")) : pwField("pw-cur", "current-password", t("pwL"))}
+            ${su ? pwField("pw-new", "new-password", t("pwL")) + pwRuleList() + pwField("pw-new2", "new-password", t("pw2L")) : pwField("pw-cur", "current-password", t("pwL"))}
       <button class="btn solid wide" type="submit" id="lg-send">${esc(su ? t("doSignup") : t("doLogin"))}</button>
-      ${su ? `<p class="small sub">${esc(t("signupMailNote"))} ${esc(t("signupNote"))}</p>` : `<p class="small"><a href="#reset">${esc(t("forgotPw"))}</a></p><p class="small sub">${esc(t("oldLinkUsers"))}</p>`}
+      ${su ? `<p class="small sub">${esc(t("signupNote"))}</p>` : `<p class="small"><a href="#reset">${esc(t("forgotPw"))}</a></p>`}
       <div class="msg" id="lg-msg" aria-live="polite"></div>
     </form>
-    <p class="small sub"><a href="#privacy" target="_blank" rel="noopener">${esc(t("pwSafetyLink"))}</a></p>
     <p class="small switch">${su ? `${esc(t("haveAcct"))} <a href="#login">${esc(t("loginTitle"))}</a>` : `${esc(t("noAcct"))} <a href="#signup">${esc(t("signupTitle"))}</a>`}</p>
   </section>`;
   const msg = $("#lg-msg"), setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
@@ -1385,7 +1334,7 @@ function renderLogin(app, mode, inModal) {
 }
 /* パスワードを忘れたとき：再設定用のメールを送る */
 function renderReset(app, inModal) {
-  app.innerHTML = `<section class="auth-card"><h1 class="${inModal ? "authh" : ""}">${esc(t("resetTitle"))}</h1><p class="small">${esc(t("resetLead"))}</p>
+  app.innerHTML = `<section class="auth-card"><h1 class="${inModal ? "authh" : ""}">${esc(t("resetTitle"))}</h1>
     <form id="rs-form" novalidate><label class="lb small" for="rs-email"><b>${esc(t("emailL"))}</b></label>
     <input id="rs-email" type="email" autocomplete="email" class="box" maxlength="120">
     <button class="btn solid wide" type="submit" id="rs-send">${esc(t("resetSend"))}</button><div class="msg" id="rs-msg" aria-live="polite"></div></form>
@@ -1406,7 +1355,7 @@ function renderReset(app, inModal) {
 /* 新しいパスワードを決める（再設定メールから戻ったとき・マイページから変更するとき） */
 function renderNewPw(app) {
   if (S.AUTH !== "in") { app.innerHTML = `<section class="auth-card"><h1>${esc(t("newPwTitle"))}</h1><div class="notice"><b>${esc(t("newPwNeedLink"))}</b></div><a class="btn" href="#reset">${esc(t("resetTitle"))}</a></section>`; return; }
-  app.innerHTML = `<section class="auth-card"><h1>${esc(t("newPwTitle"))}</h1><p class="small">${esc(t("newPwLead"))}</p>
+  app.innerHTML = `<section class="auth-card"><h1>${esc(t("newPwTitle"))}</h1>
     <form id="np-form" novalidate>${pwField("pw-new", "new-password", t("pwNewL"))}${pwRuleList()}${pwField("pw-new2", "new-password", t("pw2L"))}
     <button class="btn solid wide" type="submit" id="np-send">${esc(t("newPwSave"))}</button><div class="msg" id="np-msg" aria-live="polite"></div></form></section>`;
   const msg = $("#np-msg"), setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
@@ -1452,7 +1401,7 @@ function renderFaculty(app) {
     if (!p || !Array.isArray(rs)) { app.innerHTML = head + LOADING(); return; }
     const s = statsOf(rs), replies = need("replies:" + pid, () => L.replies(pid)) || {};
     app.innerHTML = `${crumb(["#home", t("top")], [null, t("facTitle")])}
-    <section class="title"><h1>${esc(t("dashTitle", pName(p)))} <span class="mark ok">${esc(t("verified"))}</span></h1><p>${esc(t("dashLead"))}</p></section>
+    <section class="title"><h1>${esc(t("dashTitle", pName(p)))} <span class="mark ok">${esc(t("verified"))}</span></h1></section>
     <div class="figs"><div><b>${s.n ? s.q.toFixed(1) : "—"}</b><span>${esc(t("ov"))}</span></div><div><b>${s.n}</b><span>${esc(t("count"))}</span></div><div><b>${s.n && s.again != null ? s.again + "%" : "—"}</b><span>${esc(t("again"))}</span></div><div><b>${s.n ? s.d.toFixed(1) : "—"}</b><span>${esc(t("diff"))}</span></div></div>
     <div class="row"><a class="btn" href="#p.${esc(pid)}">${esc(t("openPage"))}</a></div>
     <section><div class="tabs"><button aria-selected="true">${esc(t("recent"))}</button></div>
@@ -1622,11 +1571,11 @@ function renderMe(app) {
   let theme = "auto"; try { theme = localStorage.getItem("kohyo.theme") || "auto"; } catch {}
   const stat = (n, l) => `<div class="mestat"><b>${n.toLocaleString()}</b><span>${esc(l)}</span></div>`;
   app.innerHTML = `${crumb(["#home", t("top")], [null, t("me")])}
-  <section class="title"><h1>${esc(t("me"))}</h1><p>${esc(t("meLead"))}</p></section>
+  <section class="title"><h1>${esc(t("me"))}</h1></section>
   <section class="mesec"><h2>${esc(t("meProfile"))}</h2>
   <dl class="dl medl">
-    <dt>${esc(t("meName"))}</dt><dd><div class="meedit" id="me-namebox"><span id="me-name"></span>${Array.isArray(vps) && vps.length ? ` <span class="mark ok">${esc(t("verified"))}</span>` : ""}<button type="button" class="linkbtn" id="me-name-edit">${esc(t("meNameEdit"))}</button></div><p class="small sub">${esc(t("meNameNote"))}</p></dd>
-    <dt>${esc(t("meEmail"))}</dt><dd><div class="meedit"><span id="me-email"></span>${google ? "" : `<button type="button" class="linkbtn" id="me-email-edit">${esc(t("meEmailChange"))}</button>`}</div>${google ? `<p class="small sub">${esc(t("meEmailGoogle"))}</p>` : ""}${me.newEmail ? `<p class="small sub" id="me-newemail"></p>` : ""}</dd>
+    <dt>${esc(t("meName"))}</dt><dd><div class="meedit" id="me-namebox"><span id="me-name"></span>${Array.isArray(vps) && vps.length ? ` <span class="mark ok">${esc(t("verified"))}</span>` : ""}<button type="button" class="linkbtn" id="me-name-edit">${esc(t("meNameEdit"))}</button></div></dd>
+    <dt>${esc(t("meEmail"))}</dt><dd><div class="meedit"><span id="me-email"></span>${google ? "" : `<button type="button" class="linkbtn" id="me-email-edit">${esc(t("meEmailChange"))}</button>`}</div>${me.newEmail ? `<p class="small sub" id="me-newemail"></p>` : ""}</dd>
     <dt>${esc(t("meLoginBy"))}</dt><dd>${esc(prov)}</dd>
     <dt>${esc(t("meSince"))}</dt><dd>${esc(me.created ? fmtDate(me.created) : "—")}</dd>
     <dt>${esc(t("meLast"))}</dt><dd>${esc(dt(me.last))}</dd>
@@ -1645,12 +1594,12 @@ function renderMe(app) {
     <dt><label for="me-theme">${esc(t("meTheme"))}</label></dt><dd><select id="me-theme" class="mesel">${[["auto", "themeAuto"], ["light", "themeLight"], ["dark", "themeDark"]].map(([v, k]) => `<option value="${v}"${theme === v ? " selected" : ""}>${esc(t(k))}</option>`).join("")}</select></dd>
   </dl></section>
   <section class="mesec"><h2>${esc(t("meSecurity"))}</h2>
-    ${google ? "" : `<div class="merow"><div><b>${esc(t("mePwTitle"))}</b><p class="small sub">${esc(t("mePwLead"))}</p></div><a class="btn sm" href="#newpw">${esc(t("mePwChange"))}</a></div>`}
-    <div class="merow"><div><b>${esc(t("signOut"))}</b><p class="small sub">${esc(t("meOutLead"))}</p></div><button class="btn sm" id="me-out">${esc(t("signOut"))}</button></div>
-    <div class="merow"><div><b>${esc(t("meOutAll"))}</b><p class="small sub">${esc(t("meOutAllLead"))}</p></div><button class="btn sm" id="me-outall">${esc(t("meOutAll"))}</button></div>
+    ${google ? "" : `<div class="merow"><div><b>${esc(t("mePwTitle"))}</b></div><a class="btn sm" href="#newpw">${esc(t("mePwChange"))}</a></div>`}
+    <div class="merow"><div><b>${esc(t("signOut"))}</b></div><button class="btn sm" id="me-out">${esc(t("signOut"))}</button></div>
+    <div class="merow"><div><b>${esc(t("meOutAll"))}</b></div><button class="btn sm" id="me-outall">${esc(t("meOutAll"))}</button></div>
   </section>
-  <section class="mesec"><h2>${esc(t("meData"))}</h2><div class="merow"><p class="small sub">${esc(t("meDataLead"))}</p><button class="btn sm" id="me-data">${esc(t("meDataBtn"))}</button></div></section>
-  <section class="mesec danger"><h2>${esc(t("leaveTitle"))}</h2><div class="merow"><p class="small">${esc(t("leaveLead"))}</p><button class="btn sm" id="me-leave">${esc(t("leave"))}</button></div></section>`;
+  <section class="mesec"><h2>${esc(t("meData"))}</h2><div class="merow"><button class="btn sm" id="me-data">${esc(t("meDataBtn"))}</button></div></section>
+  <section class="mesec danger"><h2>${esc(t("leaveTitle"))}</h2><div class="merow"><button class="btn sm" id="me-leave">${esc(t("leave"))}</button></div></section>`;
   $("#me-name").textContent = (S.ME && S.ME.name) || t("signedIn");
   app.querySelectorAll(".memore").forEach(b => (b.onclick = () => {
     const ul = b.previousElementSibling, rest = [...ul.querySelectorAll("[data-more]")];
@@ -1709,7 +1658,7 @@ function editName() {
 }
 /* マイページ：メールアドレスの変更（新しいアドレスに確認のメールを送る） */
 function openEmailChange() {
-  const v = modal(`<form class="mbox" novalidate><h2>${esc(t("emChangeTitle"))}</h2><p class="small">${esc(t("emChangeLead"))}</p>
+  const v = modal(`<form class="mbox" novalidate><h2>${esc(t("emChangeTitle"))}</h2>
     <label class="lb small" for="em-new"><b>${esc(t("emNewL"))}</b></label><input id="em-new" type="email" class="box" autocomplete="email" maxlength="120" spellcheck="false" autocapitalize="off">
     <div class="row"><button class="btn solid" type="submit" id="em-send">${esc(t("emSend"))}</button><button class="btn" type="button" data-close>${esc(t("cancel"))}</button></div><div class="msg" id="em-msg" aria-live="polite"></div></form>`);
   const f = v.querySelector("form"), msg = v.querySelector("#em-msg"), setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
