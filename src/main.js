@@ -249,7 +249,7 @@ function heroStats(app, uid) {
   if (!uid) {
     const nu = allUnis().length;
     show([[nu, t("heroUnis"), "u"]]);
-    getCounts().then(c => c && show([[nu, t("heroUnis"), "u"], [c.p, t("heroProfs"), "p"], [c.r, t("heroRevs"), "r"]]));
+    getCounts().then(c => c && show([[nu, t("heroUnis"), "u"], [c.p || null, t("heroProfs"), "p"], [c.r || null, t("heroRevs"), "r"]]));
     return;
   }
   // 大学を選んだ後：その大学の先生の数と評価の数（名簿が届くまで少し待つ）
