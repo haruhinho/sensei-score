@@ -88,7 +88,8 @@ window.addEventListener("hashchange", () => {
   if (nv === "home" && Date.now() - (S.staleAt || 0) > 60e3) { S.staleAt = Date.now(); appIsStale().then(s => { if (s) location.replace(location.pathname + location.search); }); }
   if (nv === "admin") invalidate("admin");
   if (nv === "me") invalidate("me", "myclaims");
-  S.animNext = true; S.form = null; if (!S.keepPending) S.pendingTeacher = ""; S.keepPending = false;
+  if (nv === "faculty") invalidate("myclaims");
+  S.animNext = true; S.form = null; S.claimEdit = false; if (!S.keepPending) S.pendingTeacher = ""; S.keepPending = false;
   const back = !!(history.state && history.state.k);
   curKey = histKey();
   wantY = back && SCR[curKey] ? SCR[curKey] : null; wantUntil = Date.now() + 1600;
@@ -1410,8 +1411,13 @@ function renderFaculty(app) {
     return;
   }
   const c = Array.isArray(claims) ? claims[0] : null;
-  if (c && c.status === "pending") { app.innerHTML = head + perks + `<div class="notice"><b>${esc(t("claimPending"))}</b></div>`; return; }
-  if (!S.form || S.form.kind !== "claim") S.form = { kind: "claim", uni: S.lastUni || "", pid: "", pq: "", email: "", title: "", agree: false };
+  if (c && c.status === "pending" && c.email_verified_at) { app.innerHTML = head + perks + `<div class="notice"><b>${esc(t("claimPending"))}</b></div>`; return; }
+  if (c && c.status === "pending" && !S.claimEdit) return renderClaimCode(app, head, c);
+  if (!S.form || S.form.kind !== "claim") {
+    S.form = { kind: "claim", uni: S.lastUni || "", pid: "", pq: "", email: "", title: "", agree: false };
+    // メールアドレスを変えるときは、前の申請の大学・ページを引き継ぐ
+    if (c && c.status === "pending") { const p = profById(c.professor_id); Object.assign(S.form, { uni: c.university_id, pid: p ? c.professor_id : "", pq: p ? pName(p) : "", title: c.title || "" }); }
+  }
   const f = S.form;
   app.innerHTML = head + perks + `
   ${c && c.status === "rejected" ? `<div class="notice"><b>${esc(t("claimRejected"))}</b></div>` : ""}
@@ -1453,10 +1459,50 @@ function renderFaculty(app) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) return setMsg(t("eCEmail"), 1);
     if (!f.agree) return setMsg(t("eCAgree"), 1);
     S.busy = true; $("#c-sub").disabled = true;
-    const { error } = await sb.from("faculty_claims").insert({ user_id: S.MYID, university_id: f.uni, professor_id: f.pid, email: f.email.trim().slice(0, 120), title: f.title.trim().slice(0, 40) || null });
-    S.busy = false;
-    if (error) { $("#c-sub").disabled = false; return setMsg(t("reportFail"), 1); }
-    S.form = null; invalidate("myclaims"); toast(t("claimSent")); render();
+    try {
+      await api("claim-start", { universityId: f.uni, professorId: f.pid, email: f.email.trim().slice(0, 120), title: f.title.trim().slice(0, 40), lang: S.LANG });
+    } catch (er) { S.busy = false; $("#c-sub").disabled = false; return setMsg(claimErrText(er), 1); }
+    S.busy = false; S.form = null; S.claimEdit = false; S.codeSentAt = Date.now();
+    invalidate("myclaims"); toast(t("claimSent")); render();
+  };
+}
+const claimErrText = e => { const c = e && e.code; return c === "code_wrong" ? t("codeWrong", e.left ?? 0) : (t("claimErr")[c] || errText(e)); };
+/* 本人確認：メールで届いた6桁のコードを入力する */
+function renderClaimCode(app, head, c) {
+  app.innerHTML = `${head}<section class="title"><h1 style="font-size:24px">${esc(t("cCodeTitle"))}</h1></section>
+  <form id="ccf" class="sheet codebox" novalidate>
+    <p class="small" id="cc-lead"></p>
+    <label class="lb" for="cc-code">${esc(t("cCodeL"))}</label>
+    <input id="cc-code" class="box codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" spellcheck="false">
+    <div class="row"><button class="btn solid" type="submit" id="cc-sub">${esc(t("cCodeBtn"))}</button><span class="msg" id="cc-msg" aria-live="polite"></span></div>
+    <div class="row small"><button type="button" class="linkbtn" id="cc-resend"></button><button type="button" class="linkbtn" id="cc-change">${esc(t("cChangeEmail"))}</button></div>
+  </form>`;
+  $("#cc-lead").textContent = t("cCodeSent", c.email);
+  const inp = $("#cc-code"), msg = $("#cc-msg"), rs = $("#cc-resend"), setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
+  inp.oninput = () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 6); if (inp.value.length === 6) $("#ccf").requestSubmit(); };
+  inp.focus({ preventScroll: true });
+  // 再送は60秒あけてから
+  const tick = () => {
+    if (!rs.isConnected) return;
+    const left = Math.ceil(((S.codeSentAt || 0) + 60e3 - Date.now()) / 1000);
+    rs.disabled = left > 0; rs.textContent = left > 0 ? t("cResendIn", left) : t("cResend");
+    if (left > 0) setTimeout(tick, 1000);
+  };
+  tick();
+  rs.onclick = async () => {
+    rs.disabled = true;
+    try { await api("claim-start", { resend: true, claimId: c.id, lang: S.LANG }); S.codeSentAt = Date.now(); toast(t("cResent")); setMsg(""); }
+    catch (er) { setMsg(claimErrText(er), 1); }
+    tick();
+  };
+  $("#cc-change").onclick = () => { S.claimEdit = true; S.form = null; render(); };
+  $("#ccf").onsubmit = async e => {
+    e.preventDefault(); if (S.busy) return;
+    if (!/^\d{6}$/.test(inp.value)) return setMsg(t("eCode"), 1);
+    S.busy = true; $("#cc-sub").disabled = true;
+    try { await api("claim-verify", { claimId: c.id, code: inp.value }); }
+    catch (er) { S.busy = false; $("#cc-sub").disabled = false; inp.select(); return setMsg(claimErrText(er), 1); }
+    S.busy = false; invalidate("myclaims"); toast(t("cCodeOk")); render();
   };
 }
 
@@ -1579,7 +1625,7 @@ function renderMe(app) {
     <dt>${esc(t("meLoginBy"))}</dt><dd>${esc(prov)}</dd>
     <dt>${esc(t("meSince"))}</dt><dd>${esc(me.created ? fmtDate(me.created) : "—")}</dd>
     <dt>${esc(t("meLast"))}</dt><dd>${esc(dt(me.last))}</dd>
-    ${c ? `<dt>${esc(t("meClaim"))}</dt><dd>${esc(ST[c.status] || "")}</dd>` : ""}
+    ${c ? `<dt>${esc(t("meClaim"))}</dt><dd>${esc(c.status === "pending" && !c.email_verified_at ? t("stPendingMail") : ST[c.status] || "")}</dd>` : ""}
   </dl></section>
   <section class="mesec"><h2>${esc(t("meStats"))}</h2><div class="mestats">${stat(d.rv.length, t("meReviews"))}${stat(d.sc.length, t("meSchools"))}${stat(d.ex.length, t("meExams"))}${stat(d.nPf, t("meAddedProfs"))}${stat(d.nUn, t("meAddedUnis"))}</div></section>
   ${sec(t("meReviews"), d.rv.length, d.rv.length ? mlist(d.rv.map(r => `<li><a href="#p.${esc(r.professor_id)}">${esc(pn(r.professor_id))}</a><span class="sub small">${esc(r.course)}・${Number(r.quality).toFixed(1)}・${fmtDate(r.created_at)}${hiddenMark(r)}</span><button class="del" data-mdel="review|${esc(r.id)}">${esc(t("del"))}</button></li>`)) : none)}
@@ -1765,9 +1811,9 @@ function renderAdmin(app) {
   </section>
   <section><div class="tabs"><button aria-selected="true">${esc(t("adminClaims"))} ${pend}</button></div>
     ${d.claims.length ? d.claims.map(c => { const u = uniById(c.university_id), n = d.names[c.professor_id]; return `<article class="adm">
-      <div class="l1"><b><a href="#p.${esc(c.professor_id)}">${esc(n ? pName(n) : "—")}</a></b><span>${esc(u ? uName(u) : "")}</span><span class="mark ${c.status === "approved" ? "ok" : c.status === "pending" ? "warn" : ""}">${esc(ST[c.status] || "")}</span><span class="sub small">${fmtDate(c.created_at)}</span></div>
+      <div class="l1"><b><a href="#p.${esc(c.professor_id)}">${esc(n ? pName(n) : "—")}</a></b><span>${esc(u ? uName(u) : "")}</span><span class="mark ${c.status === "approved" ? "ok" : c.status === "pending" ? "warn" : ""}">${esc(ST[c.status] || "")}</span><span class="mark ${c.email_verified_at ? "ok" : ""}">${esc(t(c.email_verified_at ? "mailOk" : "mailNg"))}</span><span class="sub small">${fmtDate(c.created_at)}</span></div>
       <div class="small"><b>${esc(t("cEmail"))}：</b><span class="sel">${esc(str(c.email, 120))}</span>${c.title ? `　<b>${esc(t("cTitle"))}：</b>${esc(str(c.title, 40))}` : ""}</div>
-      <div class="row">${c.status !== "approved" ? `<button class="btn sm solid" data-cl="ok|${esc(c.id)}">${esc(t("approve"))}</button>` : ""}${c.status !== "rejected" ? `<button class="btn sm" data-cl="ng|${esc(c.id)}">${esc(c.status === "approved" ? t("unapprove") : t("reject"))}</button>` : ""}${c.status === "rejected" && n ? (d.revN[c.professor_id] ? `<span class="sub small">${esc(t("cantDelHasRev", d.revN[c.professor_id]))}</span>` : `<button class="btn sm danger" data-pdel="${esc(c.professor_id)}">${esc(t("delProf"))}</button>`) : ""}</div>
+      <div class="row">${c.status !== "approved" ? (c.email_verified_at ? `<button class="btn sm solid" data-cl="ok|${esc(c.id)}">${esc(t("approve"))}</button>` : `<span class="sub small">${esc(t("mailNgNote"))}</span>`) : ""}${c.status !== "rejected" ? `<button class="btn sm" data-cl="ng|${esc(c.id)}">${esc(c.status === "approved" ? t("unapprove") : t("reject"))}</button>` : ""}${c.status === "rejected" && n ? (d.revN[c.professor_id] ? `<span class="sub small">${esc(t("cantDelHasRev", d.revN[c.professor_id]))}</span>` : `<button class="btn sm danger" data-pdel="${esc(c.professor_id)}">${esc(t("delProf"))}</button>`) : ""}</div>
     </article>`; }).join("") : `<div class="notice" style="margin-top:12px">${esc(t("noClaims"))}</div>`}
   </section>
   <section><div class="tabs"><button aria-selected="true">${esc(t("adminReports"))} ${reps.length}</button></div>

@@ -2,6 +2,7 @@
 // 必要な環境変数（Cloudflare の管理画面で設定）:
 //   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC_API_KEY
 //   AI_MODEL_FAST（任意。投稿チェック・翻訳用）, AI_MODEL_DEFAULT（任意。要約用）
+//   メール送信（教員の本人確認のコード）: MAIL_FROM と、BREVO_API_KEY か RESEND_API_KEY のどちらか。MAIL_FROM_NAME は任意
 
 export const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8" } });
@@ -170,3 +171,31 @@ export function handler(fn) {
     }
   };
 }
+
+/* ---------- メールの送信（Brevo か Resend。どちらのキーがあるかで決める） ---------- */
+export async function sendMail(env, { to, subject, text }) {
+  const from = (env.MAIL_FROM || "").trim(), name = env.MAIL_FROM_NAME || "Sensei 評価";
+  if (!from || !(env.BREVO_API_KEY || env.RESEND_API_KEY)) throw new HttpError("mail_not_configured", 503);
+  let r;
+  if (env.BREVO_API_KEY) {
+    r = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST", headers: { "api-key": env.BREVO_API_KEY, "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({ sender: { email: from, name }, to: [{ email: to }], subject, textContent: text }),
+    });
+  } else {
+    r = await fetch("https://api.resend.com/emails", {
+      method: "POST", headers: { Authorization: "Bearer " + env.RESEND_API_KEY, "content-type": "application/json" },
+      body: JSON.stringify({ from: `${name} <${from}>`, to: [to], subject, text }),
+    });
+  }
+  if (!r.ok) { console.error("mail failed", r.status, (await r.text()).slice(0, 300)); throw new HttpError("mail_failed", 502); }
+}
+
+export async function sha256hex(s) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+// 誰でも作れるメールアドレス（大学の所属を示さないもの）
+const FREE_MAIL = /@(gmail|googlemail|yahoo|ymail|hotmail|outlook|live|msn|icloud|me|mac|aol|proton|protonmail|gmx|yandex|mail|qq|163|126|naver|hanmail|docomo|ezweb|au|softbank|i\.softbank|ybb|nifty|biglobe|ocn|so-net|excite|zoho|tutanota|hey|fastmail)\.[a-z.]+$/i;
+export const isFreeMail = email => FREE_MAIL.test(email);

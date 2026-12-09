@@ -472,3 +472,9 @@ input.bad,select.bad{border-bottom-color:var(--bad)!important;border-bottom-widt
 .pimpfiles{display:flex;flex-direction:column;gap:2px;margin-bottom:6px}
 .pimpfiles .ng{color:var(--bad)}
 .mesec .dl{border-top:0}
+/* 本人確認の確認コード */
+.codebox{display:flex;flex-direction:column;gap:12px;max-width:440px}
+.codebox p{margin:0}
+.codein{font-family:var(--f-mono,ui-monospace,monospace);font-size:26px;letter-spacing:.45em;text-align:center;max-width:240px;padding:10px 0 10px .45em}
+.codebox .row.small{gap:16px}
+.linkbtn:disabled{text-decoration:none;cursor:default;opacity:.7}
