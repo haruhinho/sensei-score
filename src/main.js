@@ -434,7 +434,7 @@ function renderProf(app, pid) {
       ${alt ? `<div class="altname">${esc(alt)}</div>` : ""}
       <p class="pmeta">${p.dept ? `<a href="#dept.${esc(u.id)}~${encodeURIComponent(p.dept)}" title="${esc(t("deptListOf", dName(p.dept, p.uni)))}">${esc(dName(p.dept, p.uni))}</a>` : esc(t("deptUnset"))}　<a href="#school.${esc(u.id)}" title="${esc(t("schoolEvalOf", uName(u)))}">${esc(uName(u))}</a></p>
       ${s.n ? `<div class="figs"><div><b>${s.again != null ? s.again + "%" : "—"}</b><span>${esc(t("again"))}</span></div><div><b>${s.d.toFixed(1)}</b><span>${esc(t("diff5"))}</span></div></div>` : ""}
-      <div class="row" style="margin-top:20px">${S.AUTH === "in" ? `<a class="btn solid" href="#rate.${esc(pid)}">${esc(t("rateThis"))}</a>` : `<div class="notice">${esc(t("needLoginRate"))}${loginLink()}</div>`}</div>
+      <div class="row" style="margin-top:20px">${S.AUTH === "in" ? `<a class="btn solid ratebtn" href="#rate.${esc(pid)}">${esc(t("rateThis"))}</a>` : `<div class="notice">${esc(t("needLoginRate"))}${loginLink()}</div>`}</div>
       ${S.ISADMIN ? `<div class="row" style="margin-top:14px">${adminHide("professors", p.id, t("adminHidePage"))}</div>` : ""}
       <a class="rmlink" href="#removal.${esc(pid)}">${esc(t("removalFromProf"))}</a>
     </div>
@@ -1277,6 +1277,9 @@ async function sha256Hex(s) { const d = await crypto.subtle.digest("SHA-256", ne
 async function mountGoogleButton(root, { canShow, before, onError, onDone }) {
   const box = root.querySelector("#lg-gis"), fallback = root.querySelector("#lg-google");
   if (!GOOGLE_CLIENT_ID || !box || !window.crypto || !crypto.subtle) return;
+  // 公式ボタンは前回のアカウントで「〜として続行」になることがあるので、毎回アカウントを選べる入口も置く
+  const other = root.querySelector("#lg-gother");
+  if (other) { other.hidden = false; other.onclick = () => { if (!canShow()) return fallback.click(); before(); startGoogleSelect(); }; }
   try { await loadGis(); } catch { return; }                 // 読み込めなければ、今までのボタン（画面の移動でログイン）のまま
   if (!box.isConnected) return;
   const nonce = randHex(16);
@@ -1298,6 +1301,33 @@ async function mountGoogleButton(root, { canShow, before, onError, onDone }) {
   const ag = root.querySelector("#lg-agree"); if (ag) ag.addEventListener("change", sync);
 }
 
+/* 別の Google アカウントでログイン：Google のアカウント選択画面を必ず出し、ID トークンを受け取って戻る（このサイトのアドレスに戻る） */
+async function startGoogleSelect() {
+  const nonce = randHex(16), state = randHex(12);
+  try {
+    sessionStorage.setItem("g.nonce", nonce); sessionStorage.setItem("g.state", state);
+    sessionStorage.setItem("g.ret", location.hash && !/^#(login|signup|reset)$/.test(location.hash) ? location.hash : "#home");
+  } catch {}
+  const q = new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID, redirect_uri: location.origin + "/", response_type: "id_token",
+    scope: "openid email profile", nonce: await sha256Hex(nonce), state, prompt: "select_account",
+  });
+  location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + q);
+}
+// Google から戻ってきたとき（アドレスの # 以降に id_token が付いている）
+async function finishGoogleSelect() {
+  const h = location.hash.slice(1);
+  if (!/(^|&)(id_token|error)=/.test(h) || !/(^|&)state=/.test(h)) return;
+  const q = new URLSearchParams(h);
+  let nonce = "", state = "", ret = "#home";
+  try { nonce = sessionStorage.getItem("g.nonce") || ""; state = sessionStorage.getItem("g.state") || ""; ret = sessionStorage.getItem("g.ret") || "#home"; ["g.nonce", "g.state", "g.ret"].forEach(k => sessionStorage.removeItem(k)); } catch {}
+  history.replaceState(null, "", location.pathname + location.search + ret);   // トークンをアドレスに残さない
+  if (q.get("error")) { if (q.get("error") !== "access_denied") toast(t("authFail")); return; }
+  if (!state || q.get("state") !== state || !nonce) { toast(t("authFail")); return; }
+  const { error } = await sb.auth.signInWithIdToken({ provider: "google", token: q.get("id_token"), nonce });
+  if (error) { console.error(error); toast(t("authFail")); } else toast(t("loggedIn"));
+}
+
 function renderLogin(app, mode, inModal) {
   if (mode === "newpw") return renderNewPw(app);
   if (mode === "reset") return renderReset(app, inModal);
@@ -1309,7 +1339,7 @@ function renderLogin(app, mode, inModal) {
     <div class="tabs" role="tablist"><a role="tab" href="#login" aria-selected="${!su}">${esc(t("loginTitle"))}</a><a role="tab" href="#signup" aria-selected="${su}">${esc(t("signupTitle"))}</a></div>
     ${note ? `<div class="notice"><b>${esc(note)}</b></div>` : ""}
     ${su ? `<label class="agree"><input type="checkbox" id="lg-agree">${esc(t("agreeA"))}<a href="#terms" target="_blank" rel="noopener">${esc(t("fTerms"))}</a>${esc(t("agreeB"))}<a href="#privacy" target="_blank" rel="noopener">${esc(t("fPrivacy"))}</a>${esc(t("agreeC"))}</label>` : ""}
-    <div class="gwrap"><button type="button" class="btn wide" id="lg-google">${esc(t("google"))}</button><div id="lg-gis" class="gis" hidden></div></div>
+    <div class="gwrap"><button type="button" class="btn wide" id="lg-google">${esc(t("google"))}</button><div id="lg-gis" class="gis" hidden></div><button type="button" class="linkbtn gother" id="lg-gother" hidden>${esc(t("googleOther"))}</button></div>
     <div class="or"><span>${esc(t("or"))}</span></div>
     <form id="lg-form" novalidate>
       <label class="lb small" for="lg-email"><b>${esc(t("emailL"))}</b></label>
@@ -2281,6 +2311,7 @@ try { applyTheme(localStorage.getItem("kohyo.theme")); } catch {}
 async function boot() {
   initBar(); paintStatic(); renderAuth();
   if (!configured) { render(); return; }
+  if (GOOGLE_CLIENT_ID && /(^|&)(id_token|error)=/.test(location.hash.slice(1))) await finishGoogleSelect();
   render();
   const fromLink = /[?&](code|error)=/.test(location.search);
   const { data } = await sb.auth.getSession();

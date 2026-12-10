@@ -481,3 +481,19 @@ input.bad,select.bad{border-bottom-color:var(--bad)!important;border-bottom-widt
 /* Google の公式ログインボタン */
 .gwrap .gis{display:flex;justify-content:center;min-height:44px}
 .gwrap .gis[hidden],.gwrap #lg-google[hidden]{display:none}
+/* 言語を切り替えても大きさが変わらないように、文字の長さに左右される部品の幅をそろえる */
+#lang-btn{width:86px}
+@media (max-width:640px){#lang-btn{width:86px;min-width:0}}
+.auth .btn.sm{width:84px;min-width:0;padding-inline:0}
+.tabs button,.tabs a{min-width:168px;justify-content:center}
+main .btn.wide{min-width:0}
+.ratebtn{min-width:176px}
+.merow .btn{min-width:204px}
+.mesel{min-width:208px}
+@media (max-width:520px){.merow .btn{min-width:0;width:100%}.mesel{width:100%;min-width:0}}
+.gwrap{display:flex;flex-direction:column;align-items:center;gap:8px}
+.gwrap #lg-google{width:100%}
+.gother{font-size:13px}
+.gother[hidden]{display:none}
+@media (max-width:640px){.auth .btn.sm.mhide{display:none}}
+@media (max-width:360px){#lang-btn{width:76px}.auth .btn.sm{width:72px}}
