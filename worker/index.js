@@ -19,14 +19,15 @@ const ROUTES = {
 
 // 画面に付けるセキュリティのためのヘッダー
 //  - 他のサイトの枠（iframe）の中に表示させない（クリックをだます攻撃を防ぐ）
-//  - 読み込めるスクリプト・通信先を、このサイト・Supabase・Google Fonts などに限る
+//  - 読み込めるスクリプト・通信先を、このサイト・Supabase・Google Fonts・Google のログインボタンなどに限る
 const CSP = [
   "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "script-src 'self' https://accounts.google.com/gsi/client",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style",
+  "frame-src https://accounts.google.com/gsi/",
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data: blob: https://*.supabase.co",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.pwnedpasswords.com",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.pwnedpasswords.com https://accounts.google.com/gsi/",
   "frame-ancestors 'none'", "base-uri 'self'", "object-src 'none'", "form-action 'self'",
 ].join("; ");
 const SEC_HEADERS = {

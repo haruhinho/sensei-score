@@ -1262,6 +1262,42 @@ document.addEventListener("click", e => {
 // 別の画面に移ったら、自動で開いたポップアップは閉じる
 window.addEventListener("hashchange", closeAuth);
 
+/* ---------- Google でログイン（Google Identity Services の公式ボタン → Supabase に ID トークンを渡す） ---------- */
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
+let gisLoad = null;
+const loadGis = () => (gisLoad ||= new Promise((res, rej) => {
+  if (window.google && google.accounts && google.accounts.id) return res();
+  const sc = document.createElement("script");
+  sc.src = "https://accounts.google.com/gsi/client"; sc.async = true;
+  sc.onload = () => res(); sc.onerror = () => { gisLoad = null; rej(new Error("gis")); };
+  document.head.appendChild(sc);
+}));
+const randHex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, "0")).join("");
+async function sha256Hex(s) { const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join(""); }
+async function mountGoogleButton(root, { canShow, before, onError, onDone }) {
+  const box = root.querySelector("#lg-gis"), fallback = root.querySelector("#lg-google");
+  if (!GOOGLE_CLIENT_ID || !box || !window.crypto || !crypto.subtle) return;
+  try { await loadGis(); } catch { return; }                 // 読み込めなければ、今までのボタン（画面の移動でログイン）のまま
+  if (!box.isConnected) return;
+  const nonce = randHex(16);
+  google.accounts.id.initialize({
+    client_id: GOOGLE_CLIENT_ID, nonce: await sha256Hex(nonce), ux_mode: "popup", auto_select: false, itp_support: true,
+    callback: async r => {
+      before();
+      const { error } = await sb.auth.signInWithIdToken({ provider: "google", token: r.credential, nonce });
+      if (error) { console.error(error); onError(); } else onDone();
+    },
+  });
+  const dark = document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+  google.accounts.id.renderButton(box, {
+    type: "standard", theme: dark ? "filled_black" : "outline", size: "large", shape: "rectangular", text: "continue_with",
+    logo_alignment: "center", locale: S.LANG === "en" ? "en" : "ja", width: Math.min(400, Math.max(200, Math.round(fallback.getBoundingClientRect().width || 320))),
+  });
+  const sync = () => { const ok = canShow(); box.hidden = !ok; fallback.hidden = ok; };
+  sync();
+  const ag = root.querySelector("#lg-agree"); if (ag) ag.addEventListener("change", sync);
+}
+
 function renderLogin(app, mode, inModal) {
   if (mode === "newpw") return renderNewPw(app);
   if (mode === "reset") return renderReset(app, inModal);
@@ -1273,7 +1309,7 @@ function renderLogin(app, mode, inModal) {
     <div class="tabs" role="tablist"><a role="tab" href="#login" aria-selected="${!su}">${esc(t("loginTitle"))}</a><a role="tab" href="#signup" aria-selected="${su}">${esc(t("signupTitle"))}</a></div>
     ${note ? `<div class="notice"><b>${esc(note)}</b></div>` : ""}
     ${su ? `<label class="agree"><input type="checkbox" id="lg-agree">${esc(t("agreeA"))}<a href="#terms" target="_blank" rel="noopener">${esc(t("fTerms"))}</a>${esc(t("agreeB"))}<a href="#privacy" target="_blank" rel="noopener">${esc(t("fPrivacy"))}</a>${esc(t("agreeC"))}</label>` : ""}
-    <button type="button" class="btn wide" id="lg-google">${esc(t("google"))}</button>
+    <div class="gwrap"><button type="button" class="btn wide" id="lg-google">${esc(t("google"))}</button><div id="lg-gis" class="gis" hidden></div></div>
     <div class="or"><span>${esc(t("or"))}</span></div>
     <form id="lg-form" novalidate>
       <label class="lb small" for="lg-email"><b>${esc(t("emailL"))}</b></label>
@@ -1295,6 +1331,14 @@ function renderLogin(app, mode, inModal) {
     const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
     if (error) setMsg(t("authFail"), 1);
   };
+  // Google の公式ボタン（このサイトの上でログインするので、Google の画面に Supabase のアドレスが出ない）。
+  // 新規登録では、同意にチェックするまでは公式ボタンを出さず、こちらのボタンで注意を出す
+  mountGoogleButton(app, {
+    canShow: () => agreed(),
+    before: () => { if (su) try { sessionStorage.setItem("kohyo.agreed", TERMS_VERSION); } catch {} },
+    onError: () => setMsg(t("authFail"), 1),
+    onDone: done,
+  });
   $("#lg-form").onsubmit = async e => {
     e.preventDefault();
     if (S.busy) return;
