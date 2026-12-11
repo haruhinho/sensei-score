@@ -1653,7 +1653,6 @@ function renderMe(app) {
   const me = S.ME || {}, google = me.provider === "google";
   const prov = google ? t("meLoginGoogle") : t("meLoginEmail");
   const dt = v => { const x = new Date(v); return v && !isNaN(x) ? `${fmtDate(v)} ${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")}` : "—"; };
-  let theme = "auto"; try { theme = localStorage.getItem("kohyo.theme") || "auto"; } catch {}
   const stat = (n, l) => `<div class="mestat"><b>${n.toLocaleString()}</b><span>${esc(l)}</span></div>`;
   app.innerHTML = `${crumb(["#home", t("top")], [null, t("me")])}
   <section class="title"><h1>${esc(t("me"))}</h1></section>
@@ -1673,16 +1672,8 @@ function renderMe(app) {
   ${sec(t("meAddedUnis"), d.nUn, d.un.length ? mlist(d.un.map(u => `<li><a href="#u.${esc(u.id)}">${esc(S.LANG === "en" ? u.name_en || u.name : u.name)}</a><button class="del" data-odel="uni|${esc(u.id)}">${esc(t("del"))}</button></li>`), "universities", d.nUn) : none)}
   ${sec(t("meAddedProfs"), d.nPf, d.pf.length ? mlist(d.pf.map(p => `<li><a href="#p.${esc(p.id)}">${esc(S.LANG === "en" ? p.name_en || p.name : p.name || p.name_en)}</a><span class="sub small">${esc(uniById(p.university_id) ? uName(uniById(p.university_id)) : "")}</span><button class="del" data-odel="prof|${esc(p.id)}">${esc(t("del"))}</button></li>`), "professors", d.nPf) : none)}
   ${sec(t("meRequests"), d.nRep + d.nRem, `<p class="small">${esc(t("meReported", d.nRep))}　${esc(t("meRemovals", d.nRem))}</p>${d.rems.length ? `<ul class="melist">${[...d.rems].sort((a, b) => (a.status === "done") - (b.status === "done")).map(r => `<li><span>${esc(str(r.target, 60))}</span><span class="sub small">${esc((t("scopes") || {})[r.scope] || "")}・${fmtDate(r.created_at)}</span><span class="mark ${r.status === "done" ? "ok" : "warn"}">${esc(r.status === "done" ? t("stDone") : t("stOpen"))}</span></li>`).join("")}</ul>` : ""}`)}
-  <section class="mesec"><h2>${esc(t("meSettings"))}</h2>
-  <dl class="dl medl">
-    <dt><label for="me-lang">${esc(t("meLang"))}</label></dt><dd><select id="me-lang" class="mesel"><option value="ja"${S.LANG === "ja" ? " selected" : ""}>日本語</option><option value="en"${S.LANG === "en" ? " selected" : ""}>English</option></select></dd>
-    <dt><label for="me-theme">${esc(t("meTheme"))}</label></dt><dd><select id="me-theme" class="mesel">${[["auto", "themeAuto"], ["light", "themeLight"], ["dark", "themeDark"]].map(([v, k]) => `<option value="${v}"${theme === v ? " selected" : ""}>${esc(t(k))}</option>`).join("")}</select></dd>
-  </dl></section>
-  <section class="mesec"><h2>${esc(t("meSecurity"))}</h2>
-    ${google ? "" : `<div class="merow"><div><b>${esc(t("mePwTitle"))}</b></div><a class="btn sm" href="#newpw">${esc(t("mePwChange"))}</a></div>`}
-    <div class="merow"><div><b>${esc(t("signOut"))}</b></div><button class="btn sm" id="me-out">${esc(t("signOut"))}</button></div>
-  </section>
-  <section class="mesec danger"><h2>${esc(t("leaveTitle"))}</h2><div class="merow"><button class="btn sm" id="me-leave">${esc(t("leave"))}</button></div></section>`;
+  <section class="mesec"><h2>${esc(t("signOut"))}</h2><div class="mebtn"><button class="btn" id="me-out">${esc(t("signOut"))}</button></div></section>
+  <section class="mesec danger"><h2>${esc(t("leaveTitle"))}</h2><div class="mebtn"><button class="btn" id="me-leave">${esc(t("leave"))}</button></div></section>`;
   $("#me-name").textContent = (S.ME && S.ME.name) || t("signedIn");
   app.querySelectorAll(".memore").forEach(b => (b.onclick = () => {
     const ul = b.previousElementSibling, rest = [...ul.querySelectorAll("[data-more]")];
@@ -1715,8 +1706,6 @@ function renderMe(app) {
   const ne = $("#me-newemail"); if (ne) ne.textContent = t("meEmailPending", me.newEmail);
   const ee = $("#me-email-edit"); if (ee) ee.onclick = openEmailChange;
   $("#me-name-edit").onclick = () => editName();
-  $("#me-lang").onchange = e => setLang(e.target.value);
-  $("#me-theme").onchange = e => { const v = e.target.value; try { localStorage.setItem("kohyo.theme", v); } catch {} applyTheme(v); };
 
 }
 /* マイページ：表示名の変更（Google の名前とは別に保存するので、次に Google でログインしても上書きされない） */
@@ -2258,7 +2247,6 @@ function applyTheme(v) {
   const r = document.documentElement;
   if (v === "light" || v === "dark") r.dataset.theme = v; else delete r.dataset.theme;
 }
-try { applyTheme(localStorage.getItem("kohyo.theme")); } catch {}
 async function boot() {
   initBar(); paintStatic(); renderAuth();
   if (!configured) { render(); return; }

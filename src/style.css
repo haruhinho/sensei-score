@@ -530,3 +530,6 @@ body.ab-locked > :not(.abwall){pointer-events:none;user-select:none}
 /* メールアドレスの入力も、ほかの入力欄と同じ下線だけの形にする */
 .q input[type=email]{width:100%;border:0;border-bottom:1px solid var(--ink);background:transparent;padding:6px 2px;font-size:inherit}
 .q input[type=email]:focus{outline:none;border-bottom-width:2px}
+/* マイページ：ログアウトと退会は、同じ形のボタンを左にそろえる */
+.mebtn .btn{min-width:204px}
+@media (max-width:520px){.mebtn .btn{width:100%}}
