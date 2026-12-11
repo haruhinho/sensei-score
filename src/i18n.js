@@ -627,5 +627,7 @@ Object.assign(T.ja, { rpOtherQ:"どのような問題か書いてください", 
 Object.assign(T.en, { rpOtherQ:"Describe the problem", eRpOther:"Describe the \"Other\" problem.", eKindNoteQ:"What kind of material is it? (up to 30 characters)", eKindNote:"Describe the \"Other\" material." });
 Object.assign(T.ja, { profHiddenNote:"このページは非表示です（管理者だけが見られます）" });
 Object.assign(T.en, { profHiddenNote:"This page is hidden (visible to admins only)" });
+Object.assign(T.ja, { hiddenProfsTitle:"非表示の先生", noHiddenProfs:"非表示の先生はいません。", hiddenOn:d=>`${d} に非表示`, relRemovals:n=>`削除依頼 ${n}件`, profIsHidden:"先生のページ：非表示中", profIsShown:"先生のページ：表示中", hideProfDone:"先生のページを非表示にして対応済みにする", sumWait:n=>`少し前に作り直したばかりです。${n}秒ほどおいてからもう一度押してください。` });
+Object.assign(T.en, { hiddenProfsTitle:"Hidden professors", noHiddenProfs:"No hidden professors.", hiddenOn:d=>`Hidden ${d}`, relRemovals:n=>`${n} removal ${n===1?"request":"requests"}`, profIsHidden:"Professor page: hidden", profIsShown:"Professor page: shown", hideProfDone:"Hide the page and mark done", sumWait:n=>`It was just regenerated. Try again in about ${n} seconds.` });
 export const TERMS_VERSION="2026-10-20";
 export { T, LEGAL, PREFS, ENACTED };

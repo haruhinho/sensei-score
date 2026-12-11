@@ -475,7 +475,7 @@ function drawRevs(p, rs) {
         <div class="l1"><span class="course">${esc(cName(r.course))}</span><span class="date">${fmtDate(r.at)}</span></div>
         <div class="at">${r.again != null ? `<span>${esc(t("again"))}<b>${esc(r.again ? t("yes") : t("no"))}</b></span>` : ""}${r.att != null ? `<span>${esc(t("att"))}<b>${esc(r.att ? t("req") : t("opt"))}</b></span>` : ""}${r.grade ? `<span>${esc(t("grade"))}<b>${esc(G[r.grade] || r.grade)}</b></span>` : ""}</div>
         ${r.text ? trP(r.id, r.text, "note") : ""}${replyHTML(r, replies[r.id], canReply)}
-        <div class="ft"><span>${esc(t("anon"))}</span>${trB(r.id, r.text)}<span class="ftr">${r.mine ? `<span class="mark me">${esc(t("mine"))}</span><button class="del" data-del="${esc(r.id)}">${esc(t("del"))}</button>` : reportBtn("review", r.id)}${S.ISADMIN ? adminHide("reviews", r.id) + adminDel("review", r.id) : ""}</span></div>
+        <div class="ft">${trB(r.id, r.text)}<span class="ftr">${r.mine ? `<span class="mark me">${esc(t("mine"))}</span><button class="del" data-del="${esc(r.id)}">${esc(t("del"))}</button>` : reportBtn("review", r.id)}${S.ISADMIN ? adminHide("reviews", r.id) + adminDel("review", r.id) : ""}</span></div>
       </div>
     </article>`).join("") : `<div class="notice" style="margin-top:16px">${esc(rs.length ? t("noRevCourse") : t("noRev"))}</div>`;
   el.querySelectorAll("[data-del]").forEach(b => (b.onclick = async () => {
@@ -565,7 +565,7 @@ function drawSum(p, s) {
   const g = $("#gen");
   if (g) g.onclick = async () => {
     g.disabled = true; $("#sumb").innerHTML = `<div class="meta">${esc(t("sumMaking"))}</div>`;
-    try { await api("summarize", { professorId: p.id, lang: S.LANG }); invalidate("sum:" + p.id); render(); }
+    try { const res = await api("summarize", { professorId: p.id, lang: S.LANG }); if (res && res.wait) toast(t("sumWait", res.wait)); invalidate("sum:" + p.id); render(); }
     catch (e) { drawSum(p, s); const b = $("#sumb"); if (b) b.insertAdjacentHTML("afterbegin", `<div class="err">${esc(e.code === "ai_rate_limited" ? t("aiLimited") : t("sumFail"))}</div>`); }
   };
 }
@@ -970,7 +970,7 @@ function drawExams(p, list) {
       <div><div class="t">${esc(examTitle(x))}</div><div class="m"><span>${esc(cName(x.course))}</span><span>${esc(examSummary(x))}</span><span>${esc(t("sharedOn", fmtDate(x.created_at)))}</span></div></div>
       <div class="exbtns"><button class="lnkbtn" data-open="${i}">${esc(t("view"))}</button><button class="lnkbtn" data-dl="${i}">${esc(t("download"))}</button></div>
       ${x.memo ? trP(x.id, x.memo, "note") : ""}
-      <div class="ft"><span>${esc(t("anon"))}</span>${x.memo ? trB(x.id, x.memo) : ""}<span class="ftr">${x.is_mine ? `<span class="mark me">${esc(t("myShare"))}</span><button class="del" data-edel="${i}">${esc(t("del"))}</button>` : reportBtn("exam", x.id)}${S.ISADMIN ? adminHide("exams", x.id) + adminDel("exam", x.id) : ""}</span></div>
+      <div class="ft">${x.memo ? trB(x.id, x.memo) : ""}<span class="ftr">${x.is_mine ? `<span class="mark me">${esc(t("myShare"))}</span><button class="del" data-edel="${i}">${esc(t("del"))}</button>` : reportBtn("exam", x.id)}${S.ISADMIN ? adminHide("exams", x.id) + adminDel("exam", x.id) : ""}</span></div>
     </article>`).join("") : `<div class="notice" style="margin-top:16px">${esc(t("noExam"))}</div>`}`;
   el.querySelectorAll("[data-open]").forEach(b => (b.onclick = () => openExam(list[+b.dataset.open])));
   el.querySelectorAll("[data-dl]").forEach(b => (b.onclick = async () => { b.disabled = true; try { await downloadExam(list[+b.dataset.dl]); } finally { b.disabled = false; } }));
@@ -1671,12 +1671,12 @@ async function snapOf(kind, id) {
   } catch {}
   return { title: "", body: "" };
 }
-async function logAdmin(kind, id, action, snap) {
+async function logAdmin(kind, id, action, snap, extra) {
   if (!kind) return;
   const R = t("reasons");
   const { data: reps } = await sb.from("reports").select("reason,note").eq("kind", kind).eq("target_id", id);
   const list = reps || [];
-  const reasons = list.map(r => (R[r.reason] || r.reason) + (r.note ? `：${r.note}` : "")).join(" / ").slice(0, 1000);
+  const reasons = [extra, ...list.map(r => (R[r.reason] || r.reason) + (r.note ? `：${r.note}` : ""))].filter(Boolean).join(" / ").slice(0, 1000);
   await sb.from("admin_log").insert({ kind, target_id: id, action, title: String(snap.title || "").slice(0, 300), body: String(snap.body || "").slice(0, 2000), n_reports: list.length, reasons: reasons || null });
   if (list.length) await sb.from("reports").delete().eq("kind", kind).eq("target_id", id);
 }
@@ -1688,7 +1688,13 @@ document.addEventListener("click", async e => {
   const shown = table === "professors" || table === "universities" ? "active" : "published";
   const { error } = await sb.from(table).update({ status: on === "1" ? "hidden" : shown }).eq("id", id);
   if (error) return toast(t("reportFail"));
-  if (kind) await logAdmin(kind, id, on === "1" ? "hidden" : "restored", snap);
+  let extra = "";
+  if (b.dataset.rr) {
+    const { data: rq } = await sb.from("removal_requests").select("reason").eq("id", b.dataset.rr).maybeSingle();
+    extra = rq ? `${t("removalTitle")}：${String(rq.reason || "").slice(0, 300)}` : "";
+    if (on === "1") await sb.from("removal_requests").update({ status: "done" }).eq("id", b.dataset.rr);
+  }
+  if (kind) await logAdmin(kind, id, on === "1" ? "hidden" : "restored", snap, extra);
   invalidate("admin", "revs", "school", "exams", "profs", "prof", "unis", "myrep");
   toast(on === "1" ? t("hiddenDone") : t("unhiddenDone"));
   if (on === "1" && table === "professors" && route().v === "prof") go("home"); else render();
@@ -1920,13 +1926,17 @@ function openLeave() {
    管理（管理者だけ）
    =================================================================== */
 async function loadAdmin() {
-  const [rep, rem, cl, lg] = await Promise.all([
+  const [rep, rem, cl, lg, hp] = await Promise.all([
     sb.from("reports").select("*").order("created_at", { ascending: false }).limit(500),
     sb.from("removal_requests").select("*").order("status", { ascending: false }).order("created_at", { ascending: false }).limit(300),
     sb.from("faculty_claims").select("*").order("created_at", { ascending: false }).limit(200),
     sb.from("admin_log").select("*").order("created_at", { ascending: false }).limit(200),
+    sb.from("professors").select("id,name,name_en,university_id,dept").eq("status", "hidden").order("name").limit(500),
   ]);
-  for (const x of [rep, rem, cl, lg]) if (x.error) throw x.error;
+  for (const x of [rep, rem, cl, lg, hp]) if (x.error) throw x.error;
+  // 削除依頼の対象の先生が、いま表示中か非表示か
+  const rpids = [...new Set(rem.data.map(r => r.professor_id).filter(Boolean))], pst = {};
+  if (rpids.length) ((await sb.from("professors").select("id,status").in("id", rpids)).data || []).forEach(p => (pst[p.id] = p.status));
   const ids = k => [...new Set(rep.data.filter(r => r.kind === k).map(r => r.target_id))];
   const get = async (tb, cols, list) => (list.length ? (await sb.from(tb).select(cols).in("id", list)).data || [] : []);
   const [tr, ts, te, tp] = await Promise.all([
@@ -1943,7 +1953,7 @@ async function loadAdmin() {
   tr.forEach(r => (targets["review|" + r.id] = { text: r.body, title: `${names[r.professor_id] ? pName(names[r.professor_id]) : ""}　${r.course}`, href: "#p." + r.professor_id, hidden: r.status === "hidden", table: "reviews" }));
   ts.forEach(r => (targets["school|" + r.id] = { text: r.body || "", title: uName(uniById(r.university_id)), href: "#school." + r.university_id, hidden: r.status === "hidden", table: "school_ratings" }));
   te.forEach(r => (targets["exam|" + r.id] = { text: r.memo || "", title: `${names[r.professor_id] ? pName(names[r.professor_id]) : ""}　${r.course}`, href: "#p." + r.professor_id, hidden: r.status === "hidden", table: "exams" }));
-  return { reports: rep.data, removals: rem.data, claims: cl.data, targets, log: lg.data, names, revN };
+  return { reports: rep.data, removals: rem.data, claims: cl.data, targets, log: lg.data, hiddenProfs: hp.data, pst, names, revN };
 }
 function renderAdmin(app) {
   if (!S.ISADMIN) { app.innerHTML = `<div class="notice"><b>${esc(t("adminOnly"))}</b></div>`; return; }
@@ -2005,8 +2015,19 @@ function renderAdmin(app) {
       ${r.scope_note ? `<div class="small"><b>${esc(SC.other)}：</b>${esc(str(r.scope_note, 300))}</div>` : ""}
       <p class="quote">${esc(str(r.reason, 1000))}</p>
       <div class="small"><b>${esc(t("rEmail"))}：</b><span class="sel">${esc(str(r.email, 120))}</span></div>
-      <div class="row"><button class="btn sm ${r.status === "done" ? "" : "solid"}" data-rst="${esc(r.id)}|${r.status === "done" ? "open" : "done"}">${esc(r.status === "done" ? t("markOpen") : t("markDone"))}</button></div>
+      ${r.professor_id && d.pst[r.professor_id] ? `<div class="small">${d.pst[r.professor_id] === "hidden" ? `<span class="mark warn">${esc(t("profIsHidden"))}</span>` : `<span class="mark">${esc(t("profIsShown"))}</span>`}</div>` : ""}
+      <div class="row">${r.professor_id && d.pst[r.professor_id] ? (d.pst[r.professor_id] === "hidden"
+        ? `<button class="btn sm" data-ahide="professors|${esc(r.professor_id)}|0">${esc(t("unhide"))}</button>`
+        : `<button class="btn sm danger" data-ahide="professors|${esc(r.professor_id)}|1" data-rr="${esc(r.id)}">${esc(t("hideProfDone"))}</button>`) : ""}<button class="btn sm ${r.status === "done" ? "" : "solid"}" data-rst="${esc(r.id)}|${r.status === "done" ? "open" : "done"}">${esc(r.status === "done" ? t("markOpen") : t("markDone"))}</button></div>
     </article>`).join("") : `<div class="notice" style="margin-top:12px">${esc(t(tabOf("removals") === "done" ? "admNoneDone" : "noRemovals"))}</div>`}
+  </section>
+  <section><h2 class="admh">${esc(t("hiddenProfsTitle"))} <span class="sub">${d.hiddenProfs.length}</span></h2>
+    ${d.hiddenProfs.length ? d.hiddenProfs.map(p => {
+      const lg = d.log.find(l => l.kind === "prof" && l.target_id === p.id && l.action === "hidden");
+      const rq = d.removals.filter(r => r.professor_id === p.id);
+      return `<article class="adm"><div class="l1"><b><a href="#p.${esc(p.id)}">${esc(pName({ name: p.name || "", en: p.name_en || "" }))}</a></b><span>${esc(uName(uniById(p.university_id)))}</span><span class="sub small">${esc(p.dept || "")}</span>${lg ? `<span class="sub small">${esc(t("hiddenOn", fmtDate(lg.created_at)))}</span>` : ""}${rq.length ? `<span class="mark">${esc(t("relRemovals", rq.length))}</span>` : ""}</div>
+      ${lg && lg.reasons ? `<div class="small sub">${esc(lg.reasons)}</div>` : ""}
+      <div class="row">${adminHide("professors", p.id, null, true)}</div></article>`; }).join("") : `<div class="notice" style="margin-top:12px">${esc(t("noHiddenProfs"))}</div>`}
   </section>
   <section><div class="tabs"><button aria-selected="true">${esc(t("importTitle"))}</button></div>
     <p class="small">${esc(t("importLead"))}</p>

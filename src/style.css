@@ -644,3 +644,9 @@ p.note::after{content:"";position:absolute;right:0;bottom:0;width:19.8px;height:
 .rev:nth-child(even) p.note, .srev:nth-child(even) p.note, .ex:nth-child(even) p.note{transform:rotate(.45deg)}
 .ex p.note{grid-column:1/-1}
 @media (max-width:640px){p.note{max-width:none}}
+/* 付箋：色を淡くして文字をはっきり。公開の付箋は文の長さに合わせた幅にし、1行でも付箋らしい正方形に近い形に */
+:root{--note:#FFF8CF;--note-fold:#EADF9E}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--note:#3B3720;--note-fold:#5A5432}}
+:root[data-theme="dark"]{--note:#3B3720;--note-fold:#5A5432}
+p.note{width:fit-content;min-width:min(240px,100%);max-width:min(420px,100%);min-height:118px;box-sizing:border-box;padding:22px 22px 24px;color:var(--ink)}
+@media (max-width:640px){p.note{max-width:100%}}

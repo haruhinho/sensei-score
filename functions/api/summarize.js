@@ -14,7 +14,8 @@ export const onRequestPost = handler(async ({ request, env }) => {
   // レビューが増えていなくても、押されたら作り直す（言い回しを変えて読み直せるように）。
   // ただし連打でAIの利用が膨らまないよう、同じ先生・同じ言語は30秒に1回まで
   const old = await db(env, `summaries?professor_id=eq.${b.professorId}&lang=eq.${lang}&select=updated_at`);
-  if (old.length && Date.now() - new Date(old[0].updated_at).getTime() < 30_000) return json({ ok: true, unchanged: true });
+  const since = old.length ? Date.now() - new Date(old[0].updated_at).getTime() : Infinity;
+  if (since < 30_000) return json({ ok: true, unchanged: true, wait: Math.ceil((30_000 - since) / 1000) });
   const yn = v => (v == null ? "n/a" : v ? "yes" : "no");
   const revText = rs.map(r => `- [${r.course}] quality ${r.quality}/5, difficulty ${r.difficulty}/5, would take again: ${yn(r.would_take_again)}, attendance mandatory: ${yn(r.attendance_required)}. Comment: ${r.body || "(none)"}`).join("\n");
   const prof = p[0];
