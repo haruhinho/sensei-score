@@ -1143,6 +1143,8 @@ function renderRemoval(app, pid) {
   const f = S.form;
   if (f.done) { app.innerHTML = `${crumb(["#home", t("top")], [null, t("removalTitle")])}<div class="notice"><b>${esc(t("removalDone"))}</b></div>`; return; }
   const RO = t("roles"), SC = t("scopes");
+  // 削除依頼はログインした人だけ（いたずらの大量送信を防ぎ、連絡先はアカウントのメールアドレスを使う）
+  if (S.AUTH !== "in") { app.innerHTML = `${crumb(["#home", t("top")], ["#guidelines", t("guideTitle")], [null, t("removalTitle")])}<section class="title"><h1>${esc(t("removalTitle"))}</h1></section><div class="notice"><b>${esc(t("needLoginRemoval"))}</b>${loginLink()}</div>`; autoAuth(); return; }
   app.innerHTML = `${crumb(["#home", t("top")], ["#guidelines", t("guideTitle")], [null, t("removalTitle")])}
   <section class="title"><h1>${esc(t("removalTitle"))}</h1></section>
   <form id="rmf" novalidate style="display:flex;flex-direction:column;gap:20px">
@@ -1153,13 +1155,12 @@ function renderRemoval(app, pid) {
       <div class="q"><span class="lb">${esc(t("rScope"))}<small>${esc(t("required"))}</small></span>${chips("r-scope", Object.keys(SC), f.scope, k => SC[k])}</div>
       <div class="q"><span class="lb">${esc(t("rRole"))}<small>${esc(t("required"))}</small></span>${chips("r-role", Object.keys(RO), f.role, k => RO[k])}</div>
       <div class="q"><label class="lb" for="r-reason">${esc(t("rReason"))}<small>${esc(t("rReasonRule"))}</small></label><textarea id="r-reason" class="ruled" maxlength="1000">${esc(f.reason)}</textarea></div>
-      <div class="q"><label class="lb" for="r-email">${esc(t("rEmail"))}<small>${esc(t("required"))}</small></label><div><input id="r-email" type="email" maxlength="120" value="${esc(f.email)}" autocomplete="email"></div></div>
       <div class="q"><span class="lb">${esc(t("confirm"))}<small>${esc(t("required"))}</small></span><label class="agree"><input type="checkbox" id="r-agree" ${f.agree ? "checked" : ""}>${esc(t("rAgree"))}</label></div>
     </div>
     <div class="row"><button class="btn solid" type="submit" id="r-sub">${esc(t("send"))}</button><span class="msg" id="r-msg"></span></div>
   </form>`;
   bindChoice("r-role", v => (f.role = v), true); bindChoice("r-scope", v => (f.scope = v), true);
-  for (const [id, k] of [["r-name", "name"], ["r-uni", "uni"], ["r-target", "target"], ["r-reason", "reason"], ["r-email", "email"]]) $("#" + id).oninput = e => { f[k] = e.target.value; f.started = true; };
+  for (const [id, k] of [["r-name", "name"], ["r-uni", "uni"], ["r-target", "target"], ["r-reason", "reason"]]) $("#" + id).oninput = e => { f[k] = e.target.value; f.started = true; };
   $("#r-agree").onchange = e => (f.agree = e.target.checked);
   $("#rmf").onsubmit = async e => {
     e.preventDefault(); if (S.busy) return;
@@ -1170,10 +1171,9 @@ function renderRemoval(app, pid) {
     if (!f.scope) return setMsg(t("eRScope"), 1);
     if (!f.role) return setMsg(t("eRRole"), 1);
     if (!f.reason.trim()) return setMsg(t("eRReason"), 1);
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) return setMsg(t("eREmail"), 1);
     if (!f.agree) return setMsg(t("eRAgree"), 1);
     S.busy = true; $("#r-sub").disabled = true;
-    const { error } = await sb.from("removal_requests").insert({ user_id: S.MYID || null, name: f.name.trim().slice(0, 60), university: f.uni.trim().slice(0, 80), role: f.role, scope: f.scope, target: f.target.trim().slice(0, 200), reason: f.reason.trim().slice(0, 1000), email: f.email.trim().slice(0, 120), professor_id: pid && /^[0-9a-f-]{36}$/.test(pid) ? pid : null });
+    const { error } = await sb.from("removal_requests").insert({ user_id: S.MYID, name: f.name.trim().slice(0, 60), university: f.uni.trim().slice(0, 80), role: f.role, scope: f.scope, target: f.target.trim().slice(0, 200), reason: f.reason.trim().slice(0, 1000), email: String((S.ME && S.ME.email) || "").slice(0, 120), professor_id: pid && /^[0-9a-f-]{36}$/.test(pid) ? pid : null });
     S.busy = false;
     if (error) { $("#r-sub").disabled = false; return setMsg(t("reportFail"), 1); }
     f.done = true; invalidate("me", "admin"); render(); window.scrollTo(0, 0); toast(t("removalSent"));
@@ -1312,7 +1312,7 @@ function renderLogin(app, mode, inModal) {
       <input id="lg-email" type="email" autocomplete="${su ? "email" : "username"}" class="box" maxlength="120" spellcheck="false" autocapitalize="off">
             ${su ? pwField("pw-new", "new-password", t("pwL")) + pwRuleList() + pwField("pw-new2", "new-password", t("pw2L")) : pwField("pw-cur", "current-password", t("pwL"))}
       <button class="btn solid wide" type="submit" id="lg-send">${esc(su ? t("doSignup") : t("doLogin"))}</button>
-      ${su ? "" : `<p class="small"><a href="#reset">${esc(t("forgotPw"))}</a></p>`}
+      ${su ? `<p class="small sub">${esc(t("signupNote"))}</p>` : `<p class="small"><a href="#reset">${esc(t("forgotPw"))}</a></p>`}
       <div class="msg" id="lg-msg" aria-live="polite"></div>
     </form>
   </section>`;
@@ -1666,7 +1666,7 @@ function renderMe(app) {
   ${sec(t("meExams"), d.ex.length, d.ex.length ? mlist(d.ex.map(x => `<li><a href="#p.${esc(x.professor_id)}">${esc(pn(x.professor_id))}</a><span class="sub small">${esc(x.course)}・${x.year}${hiddenMark(x)}</span><button class="del" data-mdel="exam|${esc(x.id)}">${esc(t("del"))}</button></li>`)) : none)}
   ${sec(t("meAddedUnis"), d.nUn, d.un.length ? mlist(d.un.map(u => `<li><a href="#u.${esc(u.id)}">${esc(S.LANG === "en" ? u.name_en || u.name : u.name)}</a><button class="del" data-odel="uni|${esc(u.id)}">${esc(t("del"))}</button></li>`), "universities", d.nUn) : none)}
   ${sec(t("meAddedProfs"), d.nPf, d.pf.length ? mlist(d.pf.map(p => `<li><a href="#p.${esc(p.id)}">${esc(S.LANG === "en" ? p.name_en || p.name : p.name || p.name_en)}</a><span class="sub small">${esc(uniById(p.university_id) ? uName(uniById(p.university_id)) : "")}</span><button class="del" data-odel="prof|${esc(p.id)}">${esc(t("del"))}</button></li>`), "professors", d.nPf) : none)}
-  ${sec(t("meRequests"), d.nRep + d.nRem, `<p class="small">${esc(t("meReported", d.nRep))}　${esc(t("meRemovals", d.nRem))}</p>${d.rems.length ? `<ul class="melist">${d.rems.map(r => `<li><span>${esc(str(r.target, 60))}</span><span class="sub small">${esc((t("scopes") || {})[r.scope] || "")}・${fmtDate(r.created_at)}</span><span class="mark ${r.status === "done" ? "ok" : "warn"}">${esc(r.status === "done" ? t("stDone") : t("stOpen"))}</span></li>`).join("")}</ul>` : ""}`)}
+  ${sec(t("meRequests"), d.nRep + d.nRem, `<p class="small">${esc(t("meReported", d.nRep))}　${esc(t("meRemovals", d.nRem))}</p>${d.rems.length ? `<ul class="melist">${[...d.rems].sort((a, b) => (a.status === "done") - (b.status === "done")).map(r => `<li><span>${esc(str(r.target, 60))}</span><span class="sub small">${esc((t("scopes") || {})[r.scope] || "")}・${fmtDate(r.created_at)}</span><span class="mark ${r.status === "done" ? "ok" : "warn"}">${esc(r.status === "done" ? t("stDone") : t("stOpen"))}</span></li>`).join("")}</ul>` : ""}`)}
   <section class="mesec"><h2>${esc(t("meSettings"))}</h2>
   <dl class="dl medl">
     <dt><label for="me-lang">${esc(t("meLang"))}</label></dt><dd><select id="me-lang" class="mesel"><option value="ja"${S.LANG === "ja" ? " selected" : ""}>日本語</option><option value="en"${S.LANG === "en" ? " selected" : ""}>English</option></select></dd>
@@ -1812,7 +1812,14 @@ function renderAdmin(app) {
   for (const r of d.reports) { const k = r.kind + "|" + r.target_id; (groups[k] || (groups[k] = { kind: r.kind, id: r.target_id, list: [] })).list.push(r); }
   const reps = Object.values(groups).sort((a, b) => b.list.length - a.list.length);
   const RO = t("roles"), SC = t("scopes"), ST = { pending: t("stPending"), approved: t("stApproved"), rejected: t("stRejected") };
-  const pend = d.claims.filter(c => c.status === "pending").length;
+  // 未対応と対応済みを分けて、対応済みが下にたまらないようにする
+  S.admTab = S.admTab || {};
+  const tabOf = k => (S.admTab[k] === "done" ? "done" : "open");
+  const split = (k, list, isOpen) => { const o = list.filter(isOpen), dn = list.filter(x => !isOpen(x)); return { o, dn, cur: tabOf(k) === "done" ? dn : o }; };
+  const admHead = (k, title, sp) => `<h2 class="admh">${esc(title)}</h2><div class="tabs admtabs" role="tablist"><button role="tab" data-admtab="${k}|open" aria-selected="${tabOf(k) === "open"}">${esc(t("admOpen"))} ${sp.o.length}</button><button role="tab" data-admtab="${k}|done" aria-selected="${tabOf(k) === "done"}">${esc(t("admDone"))} ${sp.dn.length}</button></div>`;
+  const CL = split("claims", d.claims, c => c.status === "pending");
+  const RP = split("reports", reps, g => { const tg = d.targets[g.kind + "|" + g.id]; return !!tg && !tg.hidden; });
+  const RM = split("removals", d.removals, r => r.status !== "done");
   app.innerHTML = `${crumb(["#home", t("top")], [null, t("adminTitle")])}
   <section class="title"><h1>${esc(t("adminTitle"))}</h1></section>
   <section><div class="tabs"><button aria-selected="true">${esc(t("adminSearch"))}</button></div>
@@ -1820,29 +1827,29 @@ function renderAdmin(app) {
     <input id="adm-q" class="line" type="search" autocomplete="off" placeholder="${esc(t("adminSearchPh"))}" style="font-size:16px;border-bottom-width:1px">
     <div class="small" id="adm-res"></div>
   </section>
-  <section><div class="tabs"><button aria-selected="true">${esc(t("adminClaims"))} ${pend}</button></div>
-    ${d.claims.length ? d.claims.map(c => { const u = uniById(c.university_id), n = d.names[c.professor_id]; return `<article class="adm">
+  <section>${admHead("claims", t("adminClaims"), CL)}
+    ${CL.cur.length ? CL.cur.map(c => { const u = uniById(c.university_id), n = d.names[c.professor_id]; return `<article class="adm">
       <div class="l1"><b><a href="#p.${esc(c.professor_id)}">${esc(n ? pName(n) : "—")}</a></b><span>${esc(u ? uName(u) : "")}</span><span class="mark ${c.status === "approved" ? "ok" : c.status === "pending" ? "warn" : ""}">${esc(ST[c.status] || "")}</span><span class="mark ${c.email_verified_at ? "ok" : ""}">${esc(t(c.email_verified_at ? "mailOk" : "mailNg"))}</span><span class="sub small">${fmtDate(c.created_at)}</span></div>
       <div class="small"><b>${esc(t("cEmail"))}：</b><span class="sel">${esc(str(c.email, 120))}</span>${c.title ? `　<b>${esc(t("cTitle"))}：</b>${esc(str(c.title, 40))}` : ""}</div>
       <div class="row">${c.status !== "approved" ? (c.email_verified_at ? `<button class="btn sm solid" data-cl="ok|${esc(c.id)}">${esc(t("approve"))}</button>` : `<span class="sub small">${esc(t("mailNgNote"))}</span>`) : ""}${c.status !== "rejected" ? `<button class="btn sm" data-cl="ng|${esc(c.id)}">${esc(c.status === "approved" ? t("unapprove") : t("reject"))}</button>` : ""}${c.status === "rejected" && n ? (d.revN[c.professor_id] ? `<span class="sub small">${esc(t("cantDelHasRev", d.revN[c.professor_id]))}</span>` : `<button class="btn sm danger" data-pdel="${esc(c.professor_id)}">${esc(t("delProf"))}</button>`) : ""}</div>
-    </article>`; }).join("") : `<div class="notice" style="margin-top:12px">${esc(t("noClaims"))}</div>`}
+    </article>`; }).join("") : `<div class="notice" style="margin-top:12px">${esc(t(tabOf("claims") === "done" ? "admNoneDone" : "noClaims"))}</div>`}
   </section>
-  <section><div class="tabs"><button aria-selected="true">${esc(t("adminReports"))} ${reps.length}</button></div>
-    ${reps.length ? reps.map(g => { const tg = d.targets[g.kind + "|" + g.id]; return `<article class="adm">
+  <section>${admHead("reports", t("adminReports"), RP)}
+    ${RP.cur.length ? RP.cur.map(g => { const tg = d.targets[g.kind + "|" + g.id]; return `<article class="adm">
       <div class="l1"><b>${esc(K[g.kind] || g.kind)}</b>${tg ? `<a href="${tg.href}">${esc(tg.title)}</a>` : `<span class="sub">${esc(t("targetGone"))}</span>`}<span class="mark ${tg && tg.hidden ? "" : "warn"}">${esc(t("nReports", g.list.length))}</span></div>
       ${tg && tg.text ? `<p class="quote">${esc(tg.text)}</p>` : ""}
       <ul class="small">${g.list.map(r => `<li>${esc(R[r.reason] || r.reason)}${r.note ? `：${esc(str(r.note, 200))}` : ""} <span class="sub">${fmtDate(r.created_at)}</span></li>`).join("")}</ul>
       <div class="row">${tg ? adminHide(tg.table, g.id, null, tg.hidden) + (TBL[g.kind] ? adminDel(g.kind, g.id) : "") : ""}<button class="btn sm" data-rdis="${esc(g.kind)}|${esc(g.id)}">${esc(t("dismissRep"))}</button></div>
-    </article>`; }).join("") : `<div class="notice" style="margin-top:12px">${esc(t("noReports"))}</div>`}
+    </article>`; }).join("") : `<div class="notice" style="margin-top:12px">${esc(t(tabOf("reports") === "done" ? "admNoneDone" : "noReports"))}</div>`}
   </section>
-  <section><div class="tabs"><button aria-selected="true">${esc(t("adminRemovals"))} ${d.removals.length}</button></div>
-    ${d.removals.length ? d.removals.map(r => `<article class="adm">
+  <section>${admHead("removals", t("adminRemovals"), RM)}
+    ${RM.cur.length ? RM.cur.map(r => `<article class="adm">
       <div class="l1"><b>${esc(str(r.name, 60))}</b><span>${esc(str(r.university, 80))}</span><span class="mark">${esc(RO[r.role] || "")}</span><span class="mark">${esc(SC[r.scope] || "")}</span><span class="mark ${r.status === "done" ? "ok" : "warn"}">${esc(r.status === "done" ? t("stDone") : t("stOpen"))}</span><span class="sub small">${fmtDate(r.created_at)}</span></div>
       <div class="small"><b>${esc(t("rTarget"))}：</b>${esc(str(r.target, 200))}</div>
       <p class="quote">${esc(str(r.reason, 1000))}</p>
       <div class="small"><b>${esc(t("rEmail"))}：</b><span class="sel">${esc(str(r.email, 120))}</span></div>
       <div class="row"><button class="btn sm ${r.status === "done" ? "" : "solid"}" data-rst="${esc(r.id)}|${r.status === "done" ? "open" : "done"}">${esc(r.status === "done" ? t("markOpen") : t("markDone"))}</button></div>
-    </article>`).join("") : `<div class="notice" style="margin-top:12px">${esc(t("noRemovals"))}</div>`}
+    </article>`).join("") : `<div class="notice" style="margin-top:12px">${esc(t(tabOf("removals") === "done" ? "admNoneDone" : "noRemovals"))}</div>`}
   </section>
   <section><div class="tabs"><button aria-selected="true">${esc(t("adminHidden"))} ${d.hidden.length}</button></div>
     ${d.hidden.length ? d.hidden.map(h => `<article class="adm"><div class="l1">${h.href ? `<a href="${h.href}">${esc(h.title)}</a>` : `<b>${esc(h.title)}</b>`}</div>${h.text ? `<p class="quote">${esc(h.text)}</p>` : ""}<div class="row">${adminHide(h.table, h.id, null, true)}${h.kind ? adminDel(h.kind, h.id) : ""}</div></article>`).join("") : `<div class="notice" style="margin-top:12px">${esc(t("noHidden"))}</div>`}
@@ -1865,6 +1872,7 @@ function renderAdmin(app) {
     <div class="row"><button class="btn sm solid" id="uimp-run" disabled>${esc(t("importRun"))}</button><span class="msg" id="uimp-msg"></span></div>
     <div class="small" id="uimp-detail"></div>
   </section>`;
+  app.querySelectorAll("[data-admtab]").forEach(b => (b.onclick = () => { const [k, v] = b.dataset.admtab.split("|"); S.admTab[k] = v; render(); }));
   app.querySelectorAll("[data-hide]").forEach(b => (b.onclick = async () => {
     const [table, id, on] = b.dataset.hide.split("|");
     if (on === "1" && !(await askConfirm({ title: t("cfHide"), body: t("cfHideBody"), ok: t("cfHideOk") }))) return;

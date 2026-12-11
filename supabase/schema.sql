@@ -266,9 +266,9 @@ alter table public.removal_requests enable row level security;
 drop policy if exists rr_insert on public.removal_requests;
 drop policy if exists rr_read on public.removal_requests;
 drop policy if exists rr_admin on public.removal_requests;
--- 削除依頼はログインしていなくても送れる
-create policy rr_insert on public.removal_requests for insert to anon, authenticated
-  with check ((user_id is null or user_id = auth.uid()) and status = 'open');
+-- 削除依頼はログインした人だけが送れる（20261211_removal_login.sql）
+create policy rr_insert on public.removal_requests for insert to authenticated
+  with check (user_id = auth.uid() and status = 'open');
 create policy rr_read on public.removal_requests for select using (user_id = auth.uid() or public.is_admin());
 create policy rr_admin on public.removal_requests for update using (public.is_admin()) with check (public.is_admin());
 
@@ -468,3 +468,21 @@ create trigger faculty_verified_guard before insert or update on public.faculty_
 
 -- 7) 1つのメールアドレスで承認されるのは1件まで
 create unique index if not exists faculty_claims_email_approved on public.faculty_claims (lower(email)) where status = 'approved';
+
+-- 削除依頼はログインした人だけが送れる。連絡先は、本人のアカウントのメールアドレスを自動で入れる
+drop policy if exists rr_insert on public.removal_requests;
+create policy rr_insert on public.removal_requests for insert to authenticated
+  with check (user_id = auth.uid() and status = 'open');
+
+create or replace function public.removal_requests_fill() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(auth.role(), '') = 'authenticated' then
+    new.user_id := auth.uid();
+    new.email := coalesce((select email from auth.users where id = auth.uid()), '');
+  end if;
+  return new;
+end $$;
+drop trigger if exists removal_requests_fill on public.removal_requests;
+create trigger removal_requests_fill before insert on public.removal_requests
+  for each row execute function public.removal_requests_fill();
