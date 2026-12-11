@@ -8,6 +8,9 @@ export const onRequestPost = handler(async ({ request, env }) => {
   const b = await readJson(request, 22_000_000);
   const lang = b.lang === "en" ? "en" : "ja";
   const course = str(b.course, 60), memo = str(b.memo, 300), year = intIn(b.year, 2000, 2100);
+  // 種類が「その他」のときは、どんな資料かの短い説明が必要
+  const kindNote = b.kind === "その他" ? str(b.kindNote, 30) : "";
+  if (b.kind === "その他" && !kindNote) return fail("invalid");
   if (!isUuid(b.professorId) || !course || year == null || !TERMS.includes(b.term) || !KINDS.includes(b.kind)) return fail("invalid");
   // 古い画面からの送信（写真だけ）にも対応する
   const raw = Array.isArray(b.files) ? b.files : Array.isArray(b.images) ? b.images.map(d => ({ ext: "jpg", name: "", data: typeof d === "string" ? d.replace(/^data:image\/jpeg;base64,/, "") : "" })) : [];
@@ -27,8 +30,8 @@ export const onRequestPost = handler(async ({ request, env }) => {
   }
   const prof = await db(env, `professors?id=eq.${b.professorId}&status=eq.active&select=id`);
   if (!prof.length) return fail("not_found", 404);
-  if (memo) {
-    const m = await moderate(env, { context: "notes attached to a shared past exam", text: memo, maxLen: 300, lang });
+  if (memo || kindNote) {
+    const m = await moderate(env, { context: "notes attached to a shared past exam", text: [kindNote, memo].filter(Boolean).join("\n"), maxLen: 340, lang });
     if (m.verdict !== "ok") return json({ ok: false, code: "moderation", check: m });
   }
   const id = crypto.randomUUID();
@@ -41,7 +44,7 @@ export const onRequestPost = handler(async ({ request, env }) => {
     }
     await db(env, "exams", {
       method: "POST", prefer: "return=minimal",
-      body: { id, professor_id: b.professorId, user_id: user.id, course, year, term: b.term, kind: b.kind, pages: bins.length, files: meta, memo: memo || null },
+      body: { id, professor_id: b.professorId, user_id: user.id, course, year, term: b.term, kind: b.kind, pages: bins.length, files: meta, kind_note: kindNote || null, memo: memo || null },
     });
   } catch (e) {
     if (written.length) await storage(env, "object/exams", { method: "DELETE", body: JSON.stringify({ prefixes: written }), contentType: "application/json" }).catch(() => {});

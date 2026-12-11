@@ -581,7 +581,7 @@ body.ab-locked > :not(.abwall){pointer-events:none;user-select:none}
 .rhd span{white-space:nowrap}
 /* 新規登録の上に重ねる規約の画面 */
 .docmodal .mbox.docm{max-width:720px;height:min(780px,calc(100vh - 32px));height:min(780px,calc(100svh - 32px));padding:0;gap:0}
-.docm .doch{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--paper);border-bottom:1px solid var(--rule)}
+.docm .doch{position:sticky;top:0;z-index:1;display:flex;justify-content:flex-end;align-items:center;padding:10px 12px;background:var(--paper);border-bottom:1px solid var(--rule)}
 .docm .doch .mclose{position:static}
 .docm .docb{padding:8px 24px 24px}
 .docm .docb .doc h1{font-size:26px}
@@ -597,16 +597,20 @@ body.ab-locked > :not(.abwall){pointer-events:none;user-select:none}
 .authm #lg-form .lb{margin-top:2px}
 /* 文章の入力欄：まじめなページは1行から伸びる下線の欄 */
 textarea.ruled{min-height:0;resize:none;overflow:hidden;box-sizing:border-box;line-height:1.7}
-/* カジュアルなページは「後輩への手紙」のようなカード（枠線なし・やわらかい紙の色） */
-:root{--letter:#FBF5E6;--letter-ink:#8A7550}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--letter:#23201A;--letter-ink:#B8A37C}}
-:root[data-theme="dark"]{--letter:#23201A;--letter-ink:#B8A37C}
-.letter{background:var(--letter);padding:14px 18px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
-.letter .lt-to{font-size:15px;font-weight:700;color:var(--letter-ink)}
-.letter .lt-to::after{content:"";display:block;width:2.2em;height:2px;background:var(--letter-ink);margin-top:6px;opacity:.5}
-.letter textarea{border:0;background:transparent;padding:2px 0;width:100%;font:inherit;font-size:16px;line-height:1.9;color:var(--ink);resize:none;overflow:hidden;box-sizing:border-box;min-height:0;outline:none}
-.letter:focus-within{box-shadow:inset 0 -2px 0 var(--letter-ink)}
-.letter .lt-from{align-self:flex-end;font-size:14px;color:var(--letter-ink)}
+/* カジュアルなページの入力欄は「付箋」：黄色い紙、マスキングテープ、右下の折り返し、少しだけ傾けて影を落とす */
+:root{--note:#FFF0A0;--note-fold:#E3CF68;--tape:rgba(255,255,255,.62)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--note:#4B4423;--note-fold:#6B6235;--tape:rgba(255,255,255,.16)}}
+:root[data-theme="dark"]{--note:#4B4423;--note-fold:#6B6235;--tape:rgba(255,255,255,.16)}
+.letter{position:relative;max-width:480px;margin:14px 0 6px;padding:26px 22px 22px;
+  background:linear-gradient(-45deg,transparent 18px,var(--note) 0);
+  filter:drop-shadow(0 7px 9px rgba(0,0,0,.16)) drop-shadow(0 1px 1px rgba(0,0,0,.10));
+  transform:rotate(-.8deg);transition:transform .2s ease}
+.letter:focus-within{transform:rotate(0)}
+.letter::before{content:"";position:absolute;top:-11px;left:50%;width:92px;height:24px;transform:translateX(-50%) rotate(-3deg);background:var(--tape);box-shadow:0 0 0 1px rgba(0,0,0,.04)}
+.letter::after{content:"";position:absolute;right:0;bottom:0;width:25.5px;height:25.5px;background:linear-gradient(-45deg,transparent 50%,var(--note-fold) 50%)}
+.letter textarea{border:0;background:transparent;padding:0;width:100%;font:inherit;font-size:16px;line-height:1.9;color:var(--ink);resize:none;overflow:hidden;box-sizing:border-box;min-height:0;outline:none;display:block}
+.letter + .cnt{max-width:480px}
+@media (prefers-reduced-motion: reduce){.letter{transition:none}}
 /* 年度の選択も、学期や種類の四角と同じ大きさに */
 select.selbox{border:1px solid var(--ink);background:var(--paper);color:var(--ink);padding:6px 12px;font-size:16px;line-height:1.5;min-height:38px;font-family:inherit}
 /* 大きな見出しと説明の間を少し空ける */
@@ -623,3 +627,7 @@ select.selbox{border:1px solid var(--ink);background:var(--paper);color:var(--in
 .mesearch{display:flex;gap:6px 16px;align-items:center;flex-wrap:wrap;margin:12px 0 4px}
 .mesearch input{border:0;border-bottom:1.5px solid var(--rule);border-radius:0;padding:6px 0;font:inherit;font-size:16px;width:min(320px,100%);background:transparent;color:var(--ink);outline:none}
 .mesearch input:focus{border-bottom-color:var(--ink)}
+/* 同意のチェック（削除依頼・過去問の確認など）を読みやすい大きさに */
+.agree{font-size:16px;line-height:1.6}
+.agree input{width:18px;height:18px;margin-top:3px;flex:none}
+.agree-sp{visibility:hidden}

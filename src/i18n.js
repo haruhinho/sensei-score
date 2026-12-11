@@ -621,5 +621,9 @@ Object.assign(T.ja, { meSearchL:"名前で探す", meLatest5:"最新の5件で�
 Object.assign(T.en, { meSearchL:"Search by name", meLatest5:"Showing the latest 5. Search by name.", meFound:n=>`${n} found (up to 20)` });
 Object.assign(T.ja, { ltToRev:"この授業を取る後輩へ", ltToSchool:"この大学を考えている人へ", ltToExam:"この資料を使う後輩へ", ltFromSenpai:"匿名の先輩より", ltFromStudent:"匿名の学生より" });
 Object.assign(T.en, { ltToRev:"To students taking this course", ltToSchool:"To anyone considering this university", ltToExam:"To students using this", ltFromSenpai:"— an anonymous senior", ltFromStudent:"— an anonymous student" });
+Object.assign(T.ja, { acHidden:"非表示にした", acDeleted:"削除した", acKept:"問題なし", acRestored:"表示に戻した", clearGone:"片付ける", dismissRep:"問題なし", cfDismissBody:"投稿はそのまま掲載し、通報は対応済みに移ります。", dismissed:"対応済みにしました" });
+Object.assign(T.en, { acHidden:"Hidden", acDeleted:"Deleted", acKept:"No problem", acRestored:"Restored", clearGone:"Clear", dismissRep:"No problem", cfDismissBody:"The post stays published and the reports move to Done.", dismissed:"Moved to Done" });
+Object.assign(T.ja, { rpOtherQ:"どのような問題か書いてください", eRpOther:"「その他」の内容を書いてください。", eKindNoteQ:"どのような資料か書いてください（30字まで）", eKindNote:"「その他」の資料の内容を書いてください。" });
+Object.assign(T.en, { rpOtherQ:"Describe the problem", eRpOther:"Describe the \"Other\" problem.", eKindNoteQ:"What kind of material is it? (up to 30 characters)", eKindNote:"Describe the \"Other\" material." });
 export const TERMS_VERSION="2026-10-20";
 export { T, LEGAL, PREFS, ENACTED };
