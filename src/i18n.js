@@ -159,7 +159,7 @@ Object.assign(T.ja,{
  rEmail:"ご連絡先のメールアドレス", rEmailHint:"大学のメールアドレスだと、ご本人の確認が早く進みます",
  rAgree:"依頼の内容に虚偽がないことを確認しました",
  eRName:"お名前を入力してください。", eRUni:"大学名を入力してください。", eRRole:"ご関係を選んでください。", eRScope:"対象を選んでください。", eRTarget:"対象を入力してください。", eRReason:"依頼の理由を入力してください。", eREmail:"メールアドレスを正しく入力してください。", eRAgree:"確認の項目にチェックしてください。",
- needLoginRemoval:"このプロトタイプでは、削除依頼の送信にログインが必要です。本番版では、ログインしなくても送れるようにします。",
+ 
  removalSent:"削除依頼を受け付けました。", removalDone:"削除依頼を受け付けました。運営が内容を確認し、ご連絡先にお知らせします。",
  removalFromProf:"不適切な内容を見つけた方・この先生ご本人の方へ：削除依頼はこちら",
  adminTitle:"管理", adminOnly:"このページはサイトの管理者だけが見られます。", adminReports:"通報", adminRemovals:"削除依頼", adminHidden:"非表示にしたもの",
@@ -189,7 +189,7 @@ Object.assign(T.en,{
  rEmail:"Contact email", rEmailHint:"A university email address speeds up identity checks",
  rAgree:"I confirm this request is truthful",
  eRName:"Enter your name.", eRUni:"Enter the university.", eRRole:"Choose your role.", eRScope:"Choose what should be removed.", eRTarget:"Describe the professor and review.", eRReason:"Enter the reason.", eREmail:"Enter a valid email address.", eRAgree:"Check the confirmation box.",
- needLoginRemoval:"In this prototype, sending a request requires signing in. The production site will accept requests without an account.",
+ 
  removalSent:"Request received.", removalDone:"Your request has been received. The site team will review it and reply by email.",
  removalFromProf:"Found something inappropriate, or are you this professor? Request removal here",
  adminTitle:"Admin", adminOnly:"Only the site administrator can see this page.", adminReports:"Reports", adminRemovals:"Removal requests", adminHidden:"Hidden content",
