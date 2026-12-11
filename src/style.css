@@ -502,3 +502,9 @@ main .btn.wide{min-width:0}
 /* Google でログインのボタン */
 .gbtn{display:flex;align-items:center;justify-content:center;gap:10px}
 .gbtn svg{width:18px;height:18px;flex:none}
+/* 広告ブロックへのお願い（広告を始めたときだけ表示） */
+.abwall{z-index:1000}
+.abwall .mbox{max-width:460px}
+.abwall ol{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:4px}
+body.ab-locked{overflow:hidden}
+body.ab-locked > :not(.abwall){pointer-events:none;user-select:none}

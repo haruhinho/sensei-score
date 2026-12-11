@@ -1,5 +1,6 @@
 import "./style.css";
 import { T, LEGAL, PREFS, TERMS_VERSION } from "./i18n.js";
+import { checkAdblock } from "./ads.js";
 import {
   sb, configured, S, t, $, esc, str, intIn, norm, flip, fmtDate, cls, hasJa, toast, rememberUni,
   uName, uPref, pName, pAlt, dName, cName, profMatches, sameProf, uniMatches, sameUni,
@@ -590,7 +591,7 @@ function checkBox(el, c, ta, max) {
   if (!c) { el.innerHTML = ""; return; }
   const reasons = c.reasons && c.reasons.length ? `<ul>${c.reasons.map(r => `<li>${esc(r)}</li>`).join("")}</ul>` : "";
   if (c.verdict === "revise") {
-    el.innerHTML = `<div class="check warn"><b>${esc(t("chkRevise"))}</b>${reasons}${c.suggestion ? `<div class="small sub">${esc(t("altLabel"))}</div><div class="alt">${esc(c.suggestion)}</div><div class="row"><button type="button" class="btn sm" data-use>${esc(t("useAlt"))}</button><span class="small sub">${esc(t("useAltNote"))}</span></div>` : ""}</div>`;
+    el.innerHTML = `<div class="check warn"><b>${esc(t("chkRevise"))}</b>${reasons}${c.suggestion ? `<div class="small sub">${esc(t("altLabel"))}</div><div class="alt">${esc(c.suggestion)}</div><div class="row"><button type="button" class="btn sm" data-use>${esc(t("useAlt"))}</button></div>` : ""}</div>`;
     const b = el.querySelector("[data-use]");
     if (b) b.onclick = () => { ta.value = c.suggestion.slice(0, max); ta.dispatchEvent(new Event("input")); el.innerHTML = ""; toast(t("altUsed")); };
   } else {
@@ -1004,7 +1005,7 @@ function renderExamForm(app, pid) {
       <div class="q"><label class="lb" for="e-file">${esc(t("photos"))}<small>${esc(t("photosRule"))}</small></label>
         <div style="display:flex;flex-direction:column;gap:10px;min-width:0"><input id="e-file" type="file" accept="image/jpeg,image/png,image/webp" multiple><div class="thumbs" id="e-thumbs"></div><span class="small sub" id="e-fmsg"></span></div></div>
       <div class="q"><label class="lb" for="f-text">${esc(t("memo"))}<small>${esc(t("memoRule"))}</small></label>
-        <div><textarea id="f-text" class="ruled" maxlength="300" style="min-height:6em">${esc(f.text)}</textarea><div class="small sub">${esc(t("memoHint"))}</div></div></div>
+        <div><textarea id="f-text" class="ruled" maxlength="300" style="min-height:6em">${esc(f.text)}</textarea></div></div>
       <div class="q"><span class="lb">${esc(t("confirm"))}<small>${esc(t("required"))}</small></span><div style="display:flex;flex-direction:column;gap:8px">
         <label class="agree"><input type="checkbox" id="e-a1" ${f.a1 ? "checked" : ""}>${esc(t("agree1"))}</label>
         <label class="agree"><input type="checkbox" id="e-a2" ${f.a2 ? "checked" : ""}>${esc(t("agree2"))}</label></div></div>
@@ -1152,7 +1153,7 @@ function renderRemoval(app, pid) {
       <div class="q"><span class="lb">${esc(t("rScope"))}<small>${esc(t("required"))}</small></span>${chips("r-scope", Object.keys(SC), f.scope, k => SC[k])}</div>
       <div class="q"><span class="lb">${esc(t("rRole"))}<small>${esc(t("required"))}</small></span>${chips("r-role", Object.keys(RO), f.role, k => RO[k])}</div>
       <div class="q"><label class="lb" for="r-reason">${esc(t("rReason"))}<small>${esc(t("rReasonRule"))}</small></label><textarea id="r-reason" class="ruled" maxlength="1000">${esc(f.reason)}</textarea></div>
-      <div class="q"><label class="lb" for="r-email">${esc(t("rEmail"))}<small>${esc(t("required"))}</small></label><div><input id="r-email" type="email" maxlength="120" value="${esc(f.email)}" autocomplete="email"><div class="small sub">${esc(t("rEmailHint"))}</div></div></div>
+      <div class="q"><label class="lb" for="r-email">${esc(t("rEmail"))}<small>${esc(t("required"))}</small></label><div><input id="r-email" type="email" maxlength="120" value="${esc(f.email)}" autocomplete="email"></div></div>
       <div class="q"><span class="lb">${esc(t("confirm"))}<small>${esc(t("required"))}</small></span><label class="agree"><input type="checkbox" id="r-agree" ${f.agree ? "checked" : ""}>${esc(t("rAgree"))}</label></div>
     </div>
     <div class="row"><button class="btn solid" type="submit" id="r-sub">${esc(t("send"))}</button><span class="msg" id="r-msg"></span></div>
@@ -1207,7 +1208,7 @@ async function pwLeaked(pw) {
 }
 const pwField = (id, ac, label) => `<label class="lb small" for="${id}"><b>${esc(label)}</b></label>
   <div class="pwrow"><input id="${id}" type="password" autocomplete="${ac}" class="box" maxlength="72" spellcheck="false" autocapitalize="off"><button type="button" class="pweye" data-eye="${id}" aria-label="${esc(t("pwShow"))}" aria-pressed="false">${esc(t("pwShowS"))}</button></div>`;
-const pwRuleList = () => `<ul class="pwrules small" id="pw-rules">${["pwLen", "pwMix", "pwNoEmail", "pwLeak"].map(k => `<li data-r="${k}">${esc(t(k))}</li>`).join("")}</ul>`;
+const pwRuleList = () => `<ul class="pwrules small" id="pw-rules">${["pwLen", "pwMix", "pwNoEmail"].map(k => `<li data-r="${k}">${esc(t(k))}</li>`).join("")}</ul>`;
 function bindPwUi(root, emailFn) {
   root.querySelectorAll("[data-eye]").forEach(b => (b.onclick = () => {
     const i = root.querySelector("#" + b.dataset.eye), show = i.type === "password";
@@ -1215,7 +1216,7 @@ function bindPwUi(root, emailFn) {
   }));
   const pw = root.querySelector("#pw-new"), list = root.querySelector("#pw-rules");
   if (pw && list) pw.addEventListener("input", () => {
-    for (const [k, ok] of pwRules(pw.value, emailFn())) list.querySelector(`[data-r="${k}"]`).classList.toggle("ok", ok && !!pw.value);
+    for (const [k, ok] of pwRules(pw.value, emailFn())) list.querySelector(`[data-r="${k}"]`)?.classList.toggle("ok", ok && !!pw.value);
   });
 }
 async function checkNewPw(pw, pw2, email, setMsg) {
@@ -1311,7 +1312,7 @@ function renderLogin(app, mode, inModal) {
       <input id="lg-email" type="email" autocomplete="${su ? "email" : "username"}" class="box" maxlength="120" spellcheck="false" autocapitalize="off">
             ${su ? pwField("pw-new", "new-password", t("pwL")) + pwRuleList() + pwField("pw-new2", "new-password", t("pw2L")) : pwField("pw-cur", "current-password", t("pwL"))}
       <button class="btn solid wide" type="submit" id="lg-send">${esc(su ? t("doSignup") : t("doLogin"))}</button>
-      ${su ? `<p class="small sub">${esc(t("signupNote"))}</p>` : `<p class="small"><a href="#reset">${esc(t("forgotPw"))}</a></p>`}
+      ${su ? "" : `<p class="small"><a href="#reset">${esc(t("forgotPw"))}</a></p>`}
       <div class="msg" id="lg-msg" aria-live="polite"></div>
     </form>
   </section>`;
@@ -1457,7 +1458,7 @@ function renderFaculty(app) {
   <form id="cf" novalidate style="display:flex;flex-direction:column;gap:20px">
     <div class="sheet">
       <div class="q"><label class="lb" for="c-uni-q">${esc(t("cUni"))}<small>${esc(t("required"))}</small></label><div style="position:relative;min-width:0"><input id="c-uni-q" type="text" autocomplete="off" value="${esc(f.uni ? uName(uniById(f.uni)) : "")}"><ul class="dd" id="c-udd" hidden></ul></div></div>
-      <div class="q"><label class="lb" for="c-prof">${esc(t("cProf"))}<small>${esc(t("required"))}</small></label><div style="position:relative;min-width:0"><input id="c-prof" type="text" autocomplete="off" value="${esc(f.pq)}"><ul class="dd" id="c-dd" hidden></ul><div class="small sub">${esc(t("cProfHint"))}</div></div></div>
+      <div class="q"><label class="lb" for="c-prof">${esc(t("cProf"))}<small>${esc(t("required"))}</small></label><div style="position:relative;min-width:0"><input id="c-prof" type="text" autocomplete="off" value="${esc(f.pq)}"><ul class="dd" id="c-dd" hidden></ul></div></div>
       <div class="q"><label class="lb" for="c-title">${esc(t("cTitle"))}<small>${esc(t("optional"))}</small></label><input id="c-title" type="text" maxlength="40" value="${esc(f.title)}"></div>
       <div class="q"><label class="lb" for="c-email">${esc(t("cEmail"))}<small>${esc(t("required"))}</small></label><div><input id="c-email" type="email" maxlength="120" autocomplete="email" value="${esc(f.email)}"><div class="small sub">${esc(t("cEmailHint"))}</div></div></div>
       <div class="q"><span class="lb">${esc(t("confirm"))}<small>${esc(t("required"))}</small></span><label class="agree"><input type="checkbox" id="c-agree" ${f.agree ? "checked" : ""}>${esc(t("cAgree"))}</label></div>
@@ -2249,6 +2250,7 @@ async function boot() {
   if (!configured) { render(); return; }
   if (GOOGLE_CLIENT_ID && /(^|&)(id_token|error)=/.test(location.hash.slice(1))) await finishGoogleSelect();
   render();
+  checkAdblock(S.LANG);   // 広告を始めたら有効になる（ふだんは何もしない）
   const fromLink = /[?&](code|error)=/.test(location.search);
   const { data } = await sb.auth.getSession();
   if (fromLink) history.replaceState(null, "", location.pathname + location.hash);
