@@ -115,7 +115,7 @@ export const L = {
   },
   reviews: pid => all(() => sb.from("reviews_public").select("*").eq("professor_id", pid).order("created_at", { ascending: false })).then(rs => rs.map(rowToRev)),
   replies: pid => sb.from("replies_public").select("*").eq("professor_id", pid).then(({ data, error }) => { if (error) throw error; return Object.fromEntries(data.map(r => [r.review_id, { text: r.body, at: r.created_at, mine: r.is_mine }])); }),
-  summary: pid => sb.from("summaries").select("*").eq("professor_id", pid).then(({ data, error }) => { if (error) throw error; return Object.fromEntries(data.map(r => [r.lang, { lines: r.lines, count: r.review_count }])); }),
+  summary: pid => sb.from("summaries").select("*").eq("professor_id", pid).then(({ data, error }) => { if (error) throw error; return Object.fromEntries(data.map(r => [r.lang, { lines: r.lines, count: r.review_count, sig: r.sig || "" }])); }),
   exams: pid => sb.from("exams_public").select("*").eq("professor_id", pid).order("year", { ascending: false }).then(({ data, error }) => { if (error) throw error; return data; }),
   school: uid => all(() => sb.from("school_ratings_public").select("*").eq("university_id", uid).order("created_at", { ascending: false })).then(rs => rs.map(rowToSchool)),
   myVerified: () => sb.from("faculty_verified").select("professor_id").eq("user_id", S.MYID).then(({ data, error }) => { if (error) throw error; return data.map(r => r.professor_id); }),

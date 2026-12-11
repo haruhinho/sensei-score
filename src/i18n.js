@@ -629,5 +629,13 @@ Object.assign(T.ja, { profHiddenNote:"このページは非表示です（管理
 Object.assign(T.en, { profHiddenNote:"This page is hidden (visible to admins only)" });
 Object.assign(T.ja, { hiddenProfsTitle:"非表示の先生", noHiddenProfs:"非表示の先生はいません。", hiddenOn:d=>`${d} に非表示`, relRemovals:n=>`削除依頼 ${n}件`, profIsHidden:"先生のページ：非表示中", profIsShown:"先生のページ：表示中", hideProfDone:"先生のページを非表示にして対応済みにする", sumWait:n=>`少し前に作り直したばかりです。${n}秒ほどおいてからもう一度押してください。` });
 Object.assign(T.en, { hiddenProfsTitle:"Hidden professors", noHiddenProfs:"No hidden professors.", hiddenOn:d=>`Hidden ${d}`, relRemovals:n=>`${n} removal ${n===1?"request":"requests"}`, profIsHidden:"Professor page: hidden", profIsShown:"Professor page: shown", hideProfDone:"Hide the page and mark done", sumWait:n=>`It was just regenerated. Try again in about ${n} seconds.` });
+Object.assign(T.ja, { eRTargetPick:"対象の先生は、名前を入力して出てくる候補から選んでください。登録されていない先生には依頼できません。" });
+Object.assign(T.en, { eRTargetPick:"Pick the professor from the suggestions that appear as you type. Requests for unregistered professors are not accepted." });
+Object.assign(T.ja, { hiddenProfsTitle:"非表示にしたもの", noHiddenProfs:"非表示にしたものはありません。" });
+Object.assign(T.en, { hiddenProfsTitle:"Hidden content", noHiddenProfs:"Nothing is hidden." });
+Object.assign(T.ja, { leaveWord:"退会する", leaveTypeL:w=>`確認のため「${w}」と入力してください` });
+Object.assign(T.en, { leaveWord:"delete my account", leaveTypeL:w=>`To confirm, type “${w}”` });
+Object.assign(T.ja, { cCodeSentTail:" に、6桁の確認コードを送りました。", cCodeHow:"メールに書かれたコードを入力してください。有効期限は15分です。", cCodeSpam:"メールが届かない場合は、迷惑メールのフォルダもご確認ください。" });
+Object.assign(T.en, { cCodeSentTail:" — we sent a 6-digit code to this address.", cCodeHow:"Enter the code from the email. It expires in 15 minutes.", cCodeSpam:"If you can’t find it, check your spam folder." });
 export const TERMS_VERSION="2026-10-20";
 export { T, LEGAL, PREFS, ENACTED };

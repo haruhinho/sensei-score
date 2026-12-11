@@ -1,21 +1,31 @@
 // 先生へのレビューをAIで3行に要約し、保存する
-import { handler, json, fail, readJson, requireUser, db, askClaude, parseJsonLoose, isUuid } from "../../server/lib.js";
+import { handler, json, fail, readJson, db, askClaude, parseJsonLoose, isUuid } from "../../server/lib.js";
 
+// 要約はレビューが変わったとき（追加・削除・非表示）だけ自動で作り直す。
+// 公開中のレビューのID一覧から「署名」を作り、保存済みの署名と同じならAIは呼ばない（誰が何度開いても費用は増えない）
+export async function reviewSig(ids) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode([...ids].sort().join(",")));
+  return [...new Uint8Array(buf)].slice(0, 12).map(x => x.toString(16).padStart(2, "0")).join("");
+}
 export const onRequestPost = handler(async ({ request, env }) => {
-  await requireUser(request, env);
   const b = await readJson(request, 2_000);
   const lang = b.lang === "en" ? "en" : "ja";
   if (!isUuid(b.professorId)) return fail("invalid");
   const p = await db(env, `professors?id=eq.${b.professorId}&status=eq.active&select=name,name_en,dept`);
   if (!p.length) return fail("not_found", 404);
+  const ids = (await db(env, `reviews?professor_id=eq.${b.professorId}&status=eq.published&select=id&limit=5000`)).map(r => r.id);
+  // レビューが2件未満になったら、古い要約は消す（要約を表示しない）
+  if (ids.length < 2) {
+    await db(env, `summaries?professor_id=eq.${b.professorId}`, { method: "DELETE", prefer: "return=minimal" });
+    return json({ ok: true, none: true });
+  }
+  const sig = await reviewSig(ids);
+  const old = await db(env, `summaries?professor_id=eq.${b.professorId}&lang=eq.${lang}&select=sig,updated_at`);
+  if (old.length && old[0].sig === sig) return json({ ok: true, unchanged: true });
+  // 同時に何人も開いたときに何度も作らないよう、作り直しは同じ先生・同じ言語で20秒に1回まで
+  if (old.length && Date.now() - new Date(old[0].updated_at).getTime() < 20_000) return json({ ok: true, busy: true });
   const rs = await db(env, `reviews?professor_id=eq.${b.professorId}&status=eq.published&select=course,quality,difficulty,would_take_again,attendance_required,body&order=created_at.desc&limit=60`);
-  if (rs.length < 2) return fail("not_enough_reviews");
-  const total = (await db(env, `professor_stats?id=eq.${b.professorId}&select=n`))[0]?.n ?? rs.length;
-  // レビューが増えていなくても、押されたら作り直す（言い回しを変えて読み直せるように）。
-  // ただし連打でAIの利用が膨らまないよう、同じ先生・同じ言語は30秒に1回まで
-  const old = await db(env, `summaries?professor_id=eq.${b.professorId}&lang=eq.${lang}&select=updated_at`);
-  const since = old.length ? Date.now() - new Date(old[0].updated_at).getTime() : Infinity;
-  if (since < 30_000) return json({ ok: true, unchanged: true, wait: Math.ceil((30_000 - since) / 1000) });
+  const total = ids.length;
   const yn = v => (v == null ? "n/a" : v ? "yes" : "no");
   const revText = rs.map(r => `- [${r.course}] quality ${r.quality}/5, difficulty ${r.difficulty}/5, would take again: ${yn(r.would_take_again)}, attendance mandatory: ${yn(r.attendance_required)}. Comment: ${r.body || "(none)"}`).join("\n");
   const prof = p[0];
@@ -35,7 +45,7 @@ ${revText}`;
   if (!lines.length) return fail("ai_bad_output", 502);
   await db(env, "summaries?on_conflict=professor_id,lang", {
     method: "POST", prefer: "resolution=merge-duplicates,return=minimal",
-    body: { professor_id: b.professorId, lang, lines, review_count: total, updated_at: new Date().toISOString() },
+    body: { professor_id: b.professorId, lang, lines, review_count: total, sig, updated_at: new Date().toISOString() },
   });
   return json({ ok: true, lines, count: total });
 });

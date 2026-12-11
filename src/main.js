@@ -90,7 +90,7 @@ window.addEventListener("hashchange", () => {
   if (nv === "admin") invalidate("admin");
   if (nv === "me") invalidate("me", "myclaims");
   if (nv === "faculty") invalidate("myclaims");
-  S.animNext = true; S.form = null; S.claimEdit = false; if (!S.keepPending) S.pendingTeacher = ""; S.keepPending = false;
+  S.animNext = true; S.form = null; S.claimEdit = false; S.claimStep = false; if (!S.keepPending) S.pendingTeacher = ""; S.keepPending = false;
   const back = !!(history.state && history.state.k);
   curKey = histKey();
   wantY = back && SCR[curKey] ? SCR[curKey] : null; wantUntil = Date.now() + 1600;
@@ -440,7 +440,7 @@ function renderProf(app, pid) {
     </div>
     <div style="display:flex;flex-direction:column;gap:28px">
       ${s.n ? `<div class="dist"><h3>${esc(t("dist"))}<span>${esc(t("countN", s.n))}</span></h3>${distChart(s)}</div>` : ""}
-      <div class="sum" id="sum"></div>
+      <div class="sum" id="sum" hidden></div>
     </div>
   </section>
   <section>
@@ -456,7 +456,7 @@ function renderProf(app, pid) {
   $("#t-exam").onclick = () => { S.profTab = "exam"; renderProf(app, pid); };
   if (S.profTab === "rev") { $("#tabbody").innerHTML = '<div id="revs"></div>'; drawRevs(p, rs); }
   else drawExams(p, exams);
-  drawSum(p, s);
+  drawSum(p, s, rs);
 }
 function distChart(s) {
   const max = Math.max(...[1, 2, 3, 4, 5].map(k => s.dist[k]), 1), q5 = t("q5");
@@ -508,7 +508,7 @@ function openReply(revId, profId) {
     <h2>${esc(t("replyTitle"))}</h2><p class="small sub">${esc(t("replyLead"))}</p><p class="quote">${esc(r.text)}</p>
     <label class="lb small" for="rpl"><b>${esc(t("reply"))}</b> <span class="sub">${esc(t("replyRule"))}</span></label>
     <textarea id="rpl" class="ruled" maxlength="300" rows="1"></textarea><div id="rpl-check"></div>
-    <div class="row"><button class="btn solid" type="submit">${esc(t("post"))}</button><button class="btn" type="button" data-close>${esc(t("cancel"))}</button><span class="msg" id="rpl-msg"></span></div></form>`);
+    <div class="row"><button class="btn solid" type="submit">${esc(t("post"))}</button><span class="msg" id="rpl-msg"></span></div></form>`);
   const ta = v.querySelector("#rpl"); ta.focus();
   v.querySelector("form").onsubmit = async e => {
     e.preventDefault(); const msg = v.querySelector("#rpl-msg"); msg.classList.remove("ng");
@@ -547,27 +547,37 @@ document.addEventListener("click", async e => {
   finally { st.busy = false; if (b.isConnected) b.disabled = false; }
 });
 
-/* ---------- AI要約 ---------- */
-function drawSum(p, s) {
+/* ---------- AI要約 ----------
+   レビューが2件以上あるときだけ表示する。レビューが変わったら（追加・削除・非表示）、ページを開いた人の画面から自動で作り直す。
+   作り直すかどうかはサーバーが「公開中のレビューの署名」で判断するので、何度開いてもAIの費用は増えない */
+const SUM_TRIED = new Set();
+async function revSig(ids) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode([...ids].sort().join(",")));
+  return [...new Uint8Array(buf)].slice(0, 12).map(x => x.toString(16).padStart(2, "0")).join("");
+}
+function drawSum(p, s, rs) {
   const box = $("#sum"); if (!box) return;
+  if (s.n < 2) { box.hidden = true; box.innerHTML = ""; return; }
   const all = need("sum:" + p.id, () => L.summary(p.id));
   const sum = all && !isErr(all) ? all[S.LANG] : null;
   const lines = sum && Array.isArray(sum.lines) ? sum.lines.filter(l => typeof l === "string").slice(0, 5) : null;
-  const stale = lines && sum.count !== s.n;
-  // ログインしていれば、何度でも要約を作り直せる（AIの利用回数の上限はサーバー側で見る）
-  const canGen = S.AUTH === "in" && s.n >= 2;
-  let body;
-  if (lines) body = `<ol>${lines.map(l => `<li>${esc(l)}</li>`).join("")}</ol><div class="meta">${esc(t("sumMeta", sum.count, stale))}</div>`;
-  else if (s.n < 2) body = `<div class="meta">${esc(t("sumNeed2"))}</div>`;
-  else if (S.AUTH !== "in") body = `<div class="meta">${esc(t("sumLogin"))}</div>`;
-  else body = `<div class="meta">${esc(t("sumWill", s.n))}</div>`;
-  box.innerHTML = `<h3>${esc(t("sumTitle"))}<span>${esc(t("sumBy"))}</span></h3><div id="sumb">${body}</div>${canGen ? `<div><button class="btn sm" id="gen">${esc(lines ? t("sumRegen") : t("sumGen"))}</button></div>` : ""}`;
-  const g = $("#gen");
-  if (g) g.onclick = async () => {
-    g.disabled = true; $("#sumb").innerHTML = `<div class="meta">${esc(t("sumMaking"))}</div>`;
-    try { const res = await api("summarize", { professorId: p.id, lang: S.LANG }); if (res && res.wait) toast(t("sumWait", res.wait)); invalidate("sum:" + p.id); render(); }
-    catch (e) { drawSum(p, s); const b = $("#sumb"); if (b) b.insertAdjacentHTML("afterbegin", `<div class="err">${esc(e.code === "ai_rate_limited" ? t("aiLimited") : t("sumFail"))}</div>`); }
+  const show = (fresh) => {
+    if (!box.isConnected) return;
+    box.hidden = false;
+    box.innerHTML = `<h3>${esc(t("sumTitle"))}<span>${esc(t("sumBy"))}</span></h3><div id="sumb">${lines && fresh ? `<ol>${lines.map(l => `<li>${esc(l)}</li>`).join("")}</ol>` : `<div class="meta">${esc(t("sumMaking"))}</div>`}</div>`;
   };
+  if (all === undefined) { box.hidden = true; return; }
+  revSig(rs.map(r => r.id)).then(sig => {
+    const key = p.id + "|" + S.LANG + "|" + sig;
+    if (lines && sum.sig === sig) return show(true);
+    // すでに作り直しを頼んだあと（ほかの人が作成中など）は、前の要約があればそれを出しておく
+    if (SUM_TRIED.has(key)) { if (lines) show(true); else box.hidden = true; return; }
+    SUM_TRIED.add(key); show(false);
+    const again = () => { invalidate("sum:" + p.id); if (route().v === "prof" && route().id === p.id) render(); };
+    api("summarize", { professorId: p.id, lang: S.LANG })
+      .then(res => { if (res && res.busy) setTimeout(() => { SUM_TRIED.delete(key); again(); }, 21000); again(); })
+      .catch(() => { if (lines) show(true); else if (box.isConnected) box.hidden = true; });
+  }).catch(() => { if (lines) show(true); else box.hidden = true; });
 }
 
 /* ===================================================================
@@ -981,9 +991,8 @@ function drawExams(p, list) {
   }));
 }
 function openExam(x) {
-  const v = modal(`<div class="in"><div class="hd"><b></b><button class="btn sm solid" data-close></button></div><div id="vpages" style="display:flex;flex-direction:column;gap:16px;color:var(--paper)"></div></div>`, "viewer");
+  const v = modal(`<div class="in"><div class="hd"><b></b></div><div id="vpages" style="display:flex;flex-direction:column;gap:16px;color:var(--paper)"></div></div>`, "viewer");
   v.querySelector("b").textContent = `${examTitle(x)}　${x.course}`;
-  v.querySelector("[data-close]").textContent = t("close");
   const box = v.querySelector("#vpages"); box.textContent = t("loading2");
   (async () => {
     const [show, dl] = await Promise.all([signedUrls(x, false), signedUrls(x, true)]);
@@ -1109,16 +1118,36 @@ function renderExamForm(app, pid) {
 /* ===================================================================
    通報・確認ポップアップ
    =================================================================== */
+/* ポップアップの共通の仕組み
+   - 右上の×で閉じる（確認の質問だけは「はい・いいえ」で答える）。Escキーと外側のクリックでも閉じる
+   - ブラウザの「戻る」を押したときは、後ろの画面を切り替えずに、まずポップアップを閉じる */
+const MODALS = []; let ignorePop = 0;
 function modal(inner, klass) {
   const v = document.createElement("div"); v.className = klass || "modal"; v.setAttribute("role", "dialog"); v.setAttribute("aria-modal", "true");
   v.innerHTML = inner; document.body.appendChild(v);
-  const close = () => { v.remove(); document.removeEventListener("keydown", k1); };
-  const k1 = e => { if (e.key === "Escape") close(); };
-  document.addEventListener("keydown", k1);
+  const box = v.querySelector(".mbox, .in");
+  if (box && !box.classList.contains("cf") && !v.querySelector(".mclose")) box.insertAdjacentHTML("afterbegin", `<button type="button" class="mclose" data-close aria-label="${esc(t("close"))}">×</button>`);
+  const mid = Math.random().toString(36).slice(2); v._mid = mid; MODALS.push(v);
+  try { history.pushState({ ...(history.state || {}), modalId: mid }, ""); } catch {}
+  let closed = false;
+  const close = fromPop => {
+    if (closed) return; closed = true;
+    v.remove(); const i = MODALS.indexOf(v); if (i >= 0) MODALS.splice(i, 1);
+    // ×などで閉じたときは、開いたときに足した履歴を1つ戻しておく（別の画面へ移った場合はそのまま）
+    if (fromPop !== true) setTimeout(() => { if (history.state && history.state.modalId === mid) { ignorePop++; history.back(); } }, 0);
+  };
   v.addEventListener("click", e => { if (e.target === v || e.target.closest("[data-close]")) close(); });
   v.close = close;
   return v;
 }
+document.addEventListener("keydown", e => { if (e.key === "Escape" && MODALS.length) MODALS[MODALS.length - 1].close(); });
+window.addEventListener("popstate", e => {
+  if (ignorePop) { ignorePop--; return; }
+  if (MODALS.length) { MODALS[MODALS.length - 1].close(true); return; }
+  if (S.claimStep && route().v === "faculty") { S.claimStep = false; render(); return; }
+  // ポップアップを閉じたあとに残った履歴は、飛ばす
+  if (e.state && e.state.modalId) { ignorePop++; history.back(); }
+});
 function askConfirm({ title, body, detail, ok, danger = true }) {
   return new Promise(res => {
     const v = modal(`<div class="mbox cf"><h2></h2>${detail ? `<p class="cfd"></p>` : ""}<p class="small sub"></p><div class="row"><button class="btn ${danger ? "danger" : "solid"}" id="cf-ok"></button><button class="btn" id="cf-no"></button></div></div>`);
@@ -1149,7 +1178,7 @@ function openReport(kind, id) {
     <div class="chips stack" id="rp-r">${keys.map(k => `<button type="button" data-v="${k}" aria-pressed="false">${esc(R[k])}</button>`).join("")}</div>
     <div id="rp-nw" hidden style="display:flex;flex-direction:column;gap:4px"><label class="lb small" for="rp-note"><b>${esc(t("rpOtherQ"))}</b></label>
     <textarea id="rp-note" class="ruled" maxlength="200" rows="1"></textarea></div>
-    <div class="row"><button class="btn solid" type="submit">${esc(t("send"))}</button><button class="btn" type="button" data-close>${esc(t("cancel"))}</button><span class="msg" id="rp-msg"></span></div></form>`);
+    <div class="row"><button class="btn solid" type="submit">${esc(t("send"))}</button><span class="msg" id="rp-msg"></span></div></form>`);
   // 「その他」を選んだときだけ、内容を書いてもらう（必須）
   v.querySelectorAll("#rp-r button").forEach(b => (b.onclick = () => { reason = b.dataset.v; v.querySelectorAll("#rp-r button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); const nw = v.querySelector("#rp-nw"); nw.hidden = reason !== "other"; if (reason === "other") v.querySelector("#rp-note").focus(); }));
   v.querySelector("#rp-r button").focus();
@@ -1256,13 +1285,14 @@ function renderRemoval(app, pid) {
     if (!f.name.trim()) return setMsg(t("eRName"), 1);
     if (!f.role) return setMsg(t("eRRole"), 1);
     if (!f.uni.trim()) return setMsg(t("eRUni"), 1);
-    if (!f.target.trim()) return setMsg(t("eRTarget"), 1);
+    // 対象は、登録されている先生を候補から選んだときだけ（知らない先生への依頼は受け付けない）
+    if (!f.pid) return setMsg(t("eRTargetPick"), 1);
     if (!f.scope) return setMsg(t("eRScope"), 1);
     if (f.scope === "other" && !f.scopeNote.trim()) return setMsg(t("eRScopeNote"), 1);
     if (!f.reason.trim()) return setMsg(t("eRReason"), 1);
     if (!f.agree) return setMsg(t("eRAgree"), 1);
     S.busy = true; $("#r-sub").disabled = true;
-    const prof = f.pid || pid;
+    const prof = f.pid;
     const { error } = await sb.from("removal_requests").insert({ user_id: S.MYID, name: f.name.trim().slice(0, 60), university: f.uni.trim().slice(0, 80), role: f.role, scope: f.scope, scope_note: f.scope === "other" ? f.scopeNote.trim().slice(0, 300) : null, target: f.target.trim().slice(0, 200), reason: f.reason.trim().slice(0, 1000), email: String((S.ME && S.ME.email) || "").slice(0, 120), professor_id: prof && /^[0-9a-f-]{36}$/.test(prof) ? prof : null });
     S.busy = false;
     if (error) { $("#r-sub").disabled = false; return setMsg(t("reportFail"), 1); }
@@ -1361,9 +1391,7 @@ function openDoc(key) {
   const body = v.querySelector(".docb"); renderLegal(body, key);
   body.querySelector(".crumb")?.remove();
   // 戻る・×・Esc・外側のクリックでは、この重ねた画面だけを閉じる（下の新規登録はそのまま）
-  const back = () => { document.removeEventListener("keydown", esc1, true); v.close(); };
-  const esc1 = e => { if (e.key === "Escape") { e.stopPropagation(); back(); } };
-  document.addEventListener("keydown", esc1, true);
+  const back = () => v.close();
   v.addEventListener("click", e => { if (e.target === v || e.target.closest("[data-back]")) { e.stopPropagation(); back(); } }, true);
   v.querySelector("[data-back]").focus({ preventScroll: true });
 }
@@ -1560,11 +1588,11 @@ function renderFaculty(app) {
   }
   const c = Array.isArray(claims) ? claims[0] : null;
   if (c && c.status === "pending" && c.email_verified_at) { app.innerHTML = head + perks + `<div class="notice"><b>${esc(t("claimPending"))}</b></div>`; return; }
-  if (c && c.status === "pending" && !S.claimEdit) return renderClaimCode(app, head, c);
+  if (c && c.status === "pending" && S.claimStep) return renderClaimCode(app, head, c);
   if (!S.form || S.form.kind !== "claim") {
     S.form = { kind: "claim", uni: S.lastUni || "", pid: "", pq: "", email: "", title: "", agree: false };
     // メールアドレスを変えるときは、前の申請の大学・ページを引き継ぐ
-    if (c && c.status === "pending") { const p = profById(c.professor_id); Object.assign(S.form, { uni: c.university_id, pid: p ? c.professor_id : "", pq: p ? pName(p) : "", title: c.title || "" }); }
+    if (c && c.status === "pending") { const p = profById(c.professor_id); Object.assign(S.form, { uni: c.university_id, pid: p ? c.professor_id : "", pq: p ? pName(p) : "", title: c.title || "", email: c.email || "" }); }
   }
   const f = S.form;
   app.innerHTML = head + perks + `
@@ -1610,22 +1638,25 @@ function renderFaculty(app) {
     try {
       await api("claim-start", { universityId: f.uni, professorId: f.pid, email: f.email.trim().slice(0, 120), title: f.title.trim().slice(0, 40), lang: S.LANG });
     } catch (er) { S.busy = false; $("#c-sub").disabled = false; return setMsg(claimErrText(er), 1); }
-    S.busy = false; S.form = null; S.claimEdit = false; S.codeSentAt = Date.now();
+    // 入力した内容は残しておき、確認コードの画面へ。ブラウザの「戻る」で入力画面に戻れるように履歴を1つ足す
+    S.busy = false; S.claimStep = true; S.codeSentAt = Date.now();
+    try { history.pushState({ ...(history.state || {}), claimCode: true }, ""); } catch {}
     invalidate("myclaims"); toast(t("claimSent")); render();
   };
 }
 const claimErrText = e => { const c = e && e.code; return c === "code_wrong" ? t("codeWrong", e.left ?? 0) : (t("claimErr")[c] || errText(e)); };
 /* 本人確認：メールで届いた6桁のコードを入力する */
 function renderClaimCode(app, head, c) {
-  app.innerHTML = `${head}<section class="title"><h1 style="font-size:24px">${esc(t("cCodeTitle"))}</h1></section>
-  <form id="ccf" class="sheet codebox" novalidate>
-    <p class="small" id="cc-lead"></p>
+  app.innerHTML = `${head}<section class="facbox"><h2>${esc(t("cCodeTitle"))}</h2>
+  <div class="faclead codelead"><p id="cc-lead"></p><p>${esc(t("cCodeHow"))}</p><p class="small sub">${esc(t("cCodeSpam"))}</p></div>
+  <form id="ccf" class="codebox" novalidate>
     <label class="lb" for="cc-code">${esc(t("cCodeL"))}</label>
-    <input id="cc-code" class="box codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" spellcheck="false">
-    <div class="row"><button class="btn solid" type="submit" id="cc-sub">${esc(t("cCodeBtn"))}</button><span class="msg" id="cc-msg" aria-live="polite"></span></div>
-    <div class="row small"><button type="button" class="linkbtn" id="cc-resend"></button><button type="button" class="linkbtn" id="cc-change">${esc(t("cChangeEmail"))}</button></div>
-  </form>`;
-  $("#cc-lead").textContent = t("cCodeSent", c.email);
+    <div class="coderow"><input id="cc-code" class="box codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" spellcheck="false"><button class="btn solid" type="submit" id="cc-sub">${esc(t("cCodeBtn"))}</button><button type="button" class="linkbtn" id="cc-resend"></button></div>
+    <span class="msg" id="cc-msg" aria-live="polite"></span>
+  </form></section>`;
+  // メールアドレスは途中で折り返さないよう、1つのまとまりとして入れる
+  const lead = $("#cc-lead"), em = document.createElement("b"); em.className = "nobr"; em.textContent = c.email;
+  lead.append(em, document.createTextNode(t("cCodeSentTail")));
   const inp = $("#cc-code"), msg = $("#cc-msg"), rs = $("#cc-resend"), setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
   inp.oninput = () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 6); if (inp.value.length === 6) $("#ccf").requestSubmit(); };
   inp.focus({ preventScroll: true });
@@ -1643,7 +1674,6 @@ function renderClaimCode(app, head, c) {
     catch (er) { setMsg(claimErrText(er), 1); }
     tick();
   };
-  $("#cc-change").onclick = () => { S.claimEdit = true; S.form = null; render(); };
   $("#ccf").onsubmit = async e => {
     e.preventDefault(); if (S.busy) return;
     if (!/^\d{6}$/.test(inp.value)) return setMsg(t("eCode"), 1);
@@ -1688,11 +1718,14 @@ document.addEventListener("click", async e => {
   const shown = table === "professors" || table === "universities" ? "active" : "published";
   const { error } = await sb.from(table).update({ status: on === "1" ? "hidden" : shown }).eq("id", id);
   if (error) return toast(t("reportFail"));
+  // 先生のページを非表示にしたときは、その先生への未対応の削除依頼もまとめて対応済みにし、理由を記録に残す
   let extra = "";
-  if (b.dataset.rr) {
-    const { data: rq } = await sb.from("removal_requests").select("reason").eq("id", b.dataset.rr).maybeSingle();
-    extra = rq ? `${t("removalTitle")}：${String(rq.reason || "").slice(0, 300)}` : "";
-    if (on === "1") await sb.from("removal_requests").update({ status: "done" }).eq("id", b.dataset.rr);
+  if (on === "1" && table === "professors") {
+    const { data: rqs } = await sb.from("removal_requests").select("id,reason").eq("professor_id", id).eq("status", "open");
+    if (rqs && rqs.length) {
+      extra = rqs.map(r => `${t("removalTitle")}：${String(r.reason || "").slice(0, 200)}`).join(" / ");
+      await sb.from("removal_requests").update({ status: "done" }).in("id", rqs.map(r => r.id));
+    }
   }
   if (kind) await logAdmin(kind, id, on === "1" ? "hidden" : "restored", snap, extra);
   invalidate("admin", "revs", "school", "exams", "profs", "prof", "unis", "myrep");
@@ -1756,7 +1789,7 @@ async function loadMe() {
   const [rv, sc, ex, pf, un, rp, rr] = await Promise.all([
     q("reviews", "id,professor_id,course,quality,status,created_at"), q("school_ratings", "id,university_id,status,created_at,rep,loc,car,fac,net,food,club,life,safe,happy"),
     q("exams", "id,professor_id,course,year,status,created_at"), mePage("professors", 0), mePage("universities", 0),
-    sb.from("reports").select("id", { count: "exact", head: true }).eq("user_id", S.MYID), q("removal_requests", "id,name,target,scope,status,created_at"),
+    sb.from("reports").select("id", { count: "exact", head: true }).eq("user_id", S.MYID), q("removal_requests", "id,name,target,scope,status,created_at,professor_id"),
   ]);
   for (const x of [rv, sc, ex, pf, un, rp, rr]) if (x.error) throw x.error;
   const pids = [...new Set([...rv.data, ...ex.data].map(r => r.professor_id))];
@@ -1814,9 +1847,9 @@ function renderMe(app) {
   ${sec(t("meExams"), d.ex.length, d.ex.length ? mlist(d.ex.map(x => `<li><a href="#p.${esc(x.professor_id)}">${esc(pn(x.professor_id))}</a><span class="sub small">${esc(x.course)}・${x.year}${hiddenMark(x)}</span><button class="del" data-mdel="exam|${esc(x.id)}">${esc(t("del"))}</button></li>`)) : none)}
   ${sec(t("meAddedUnis"), d.nUn, d.un.length ? addedList("universities", d.un, d.nUn) : none)}
   ${sec(t("meAddedProfs"), d.nPf, d.pf.length ? addedList("professors", d.pf, d.nPf) : none)}
-  ${sec(t("meRequests"), d.nRep + d.nRem, `<p class="small">${esc(t("meReported", d.nRep))}　${esc(t("meRemovals", d.nRem))}</p>${d.rems.length ? `<ul class="melist">${[...d.rems].sort((a, b) => (a.status === "done") - (b.status === "done")).map(r => `<li><span>${esc(str(r.target, 60))}</span><span class="sub small">${esc((t("scopes") || {})[r.scope] || "")}・${fmtDate(r.created_at)}</span><span class="mark ${r.status === "done" ? "ok" : "warn"}">${esc(r.status === "done" ? t("stDone") : t("stOpen"))}</span></li>`).join("")}</ul>` : ""}`)}
-  <section class="mesec"><h2>${esc(t("signOut"))}</h2><div class="mebtn"><button class="btn" id="me-out">${esc(t("signOut"))}</button></div></section>
-  <section class="mesec danger"><h2>${esc(t("leaveTitle"))}</h2><div class="mebtn"><button class="btn" id="me-leave">${esc(t("leave"))}</button></div></section>`;
+  ${sec(t("meRequests"), d.nRep + d.nRem, `<p class="small">${esc(t("meReported", d.nRep))}　${esc(t("meRemovals", d.nRem))}</p>${d.rems.length ? `<ul class="melist">${[...d.rems].sort((a, b) => (a.status === "done") - (b.status === "done")).map(r => `<li>${r.professor_id ? `<a href="#p.${esc(r.professor_id)}">${esc(str(r.target, 60))}</a>` : `<span>${esc(str(r.target, 60))}</span>`}<span class="sub small">${esc((t("scopes") || {})[r.scope] || "")}・${fmtDate(r.created_at)}</span><span class="mark ${r.status === "done" ? "ok" : "warn"}">${esc(r.status === "done" ? t("stDone") : t("stOpen"))}</span></li>`).join("")}</ul>` : ""}`)}
+  <section class="mesec danger"><h2>${esc(t("leaveTitle"))}</h2><div class="mebtn"><button class="btn" id="me-leave">${esc(t("leave"))}</button></div></section>
+  <section class="mesec"><h2>${esc(t("signOut"))}</h2><div class="mebtn"><button class="btn" id="me-out">${esc(t("signOut"))}</button></div></section>`;
   $("#me-name").textContent = (S.ME && S.ME.name) || t("signedIn");
   app.querySelectorAll(".memore").forEach(b => (b.onclick = () => {
     const ul = b.previousElementSibling, rest = [...ul.querySelectorAll("[data-more]")];
@@ -1891,7 +1924,7 @@ function editName() {
 function openEmailChange() {
   const v = modal(`<form class="mbox" novalidate><h2>${esc(t("emChangeTitle"))}</h2>
     <label class="lb small" for="em-new"><b>${esc(t("emNewL"))}</b></label><input id="em-new" type="email" class="box" autocomplete="email" maxlength="120" spellcheck="false" autocapitalize="off">
-    <div class="row"><button class="btn solid" type="submit" id="em-send">${esc(t("emSend"))}</button><button class="btn" type="button" data-close>${esc(t("cancel"))}</button></div><div class="msg" id="em-msg" aria-live="polite"></div></form>`);
+    <div class="row"><button class="btn solid" type="submit" id="em-send">${esc(t("emSend"))}</button></div><div class="msg" id="em-msg" aria-live="polite"></div></form>`);
   const f = v.querySelector("form"), msg = v.querySelector("#em-msg"), setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
   v.querySelector("#em-new").focus();
   f.onsubmit = async e => {
@@ -1909,10 +1942,14 @@ function openEmailChange() {
 }
 function openLeave() {
   const v = modal(`<form class="mbox" novalidate><h2>${esc(t("leaveTitle"))}</h2><p class="small">${esc(t("leaveLead"))}</p>
-    <label class="agree"><input type="checkbox" id="lv-del">${esc(t("leaveDelete"))}</label><p class="small sub">${esc(t("leaveKeep"))}</p>
-    <div class="row"><button class="btn danger" type="submit">${esc(t("leaveConfirm"))}</button><button class="btn" type="button" data-close>${esc(t("cancel"))}</button></div><div class="msg" id="lv-msg"></div></form>`);
+    <label class="agree"><input type="checkbox" id="lv-del"><span>${esc(t("leaveDelete"))}</span></label><p class="small sub">${esc(t("leaveKeep"))}</p>
+    <label class="lb small" for="lv-word"><b>${esc(t("leaveTypeL", t("leaveWord")))}</b></label><input id="lv-word" type="text" class="box" autocomplete="off" maxlength="20" spellcheck="false">
+    <div class="row"><button class="btn danger" type="submit" id="lv-go" disabled>${esc(t("leaveConfirm"))}</button></div><div class="msg" id="lv-msg"></div></form>`);
+  // 押し間違いで退会しないよう、決まった言葉を入力したときだけ押せるようにする
+  const word = v.querySelector("#lv-word"), go = v.querySelector("#lv-go"), okWord = () => word.value.normalize("NFKC").trim() === t("leaveWord");
+  word.oninput = () => (go.disabled = !okWord()); word.focus();
   v.querySelector("form").onsubmit = async e => {
-    e.preventDefault(); const msg = v.querySelector("#lv-msg"); msg.textContent = t("leaving");
+    e.preventDefault(); if (!okWord()) return; const msg = v.querySelector("#lv-msg"); msg.textContent = t("leaving");
     try {
       await api("delete-account", { deletePosts: v.querySelector("#lv-del").checked });
       try { localStorage.removeItem("kohyo.uni"); } catch {}
@@ -1926,14 +1963,17 @@ function openLeave() {
    管理（管理者だけ）
    =================================================================== */
 async function loadAdmin() {
-  const [rep, rem, cl, lg, hp] = await Promise.all([
+  const [rep, rem, cl, lg, hp, hr, hs, he] = await Promise.all([
     sb.from("reports").select("*").order("created_at", { ascending: false }).limit(500),
     sb.from("removal_requests").select("*").order("status", { ascending: false }).order("created_at", { ascending: false }).limit(300),
     sb.from("faculty_claims").select("*").order("created_at", { ascending: false }).limit(200),
     sb.from("admin_log").select("*").order("created_at", { ascending: false }).limit(200),
     sb.from("professors").select("id,name,name_en,university_id,dept").eq("status", "hidden").order("name").limit(500),
+    sb.from("reviews").select("id,professor_id,course,body").eq("status", "hidden").limit(300),
+    sb.from("school_ratings").select("id,university_id,body").eq("status", "hidden").limit(300),
+    sb.from("exams").select("id,professor_id,course,memo").eq("status", "hidden").limit(300),
   ]);
-  for (const x of [rep, rem, cl, lg, hp]) if (x.error) throw x.error;
+  for (const x of [rep, rem, cl, lg, hp, hr, hs, he]) if (x.error) throw x.error;
   // 削除依頼の対象の先生が、いま表示中か非表示か
   const rpids = [...new Set(rem.data.map(r => r.professor_id).filter(Boolean))], pst = {};
   if (rpids.length) ((await sb.from("professors").select("id,status").in("id", rpids)).data || []).forEach(p => (pst[p.id] = p.status));
@@ -1943,7 +1983,7 @@ async function loadAdmin() {
     get("reviews", "id,professor_id,course,body,status", ids("review")), get("school_ratings", "id,university_id,body,status", ids("school")),
     get("exams", "id,professor_id,course,memo,status", ids("exam")), Promise.resolve(null),
   ]);
-  const pids = [...new Set([...tr, ...te, ...cl.data, ...rem.data].map(r => r.professor_id).filter(Boolean))];
+  const pids = [...new Set([...tr, ...te, ...cl.data, ...rem.data, ...hr.data, ...he.data].map(r => r.professor_id).filter(Boolean))];
   const names = {};
   if (pids.length) ((await sb.from("professors").select("id,name,name_en").in("id", pids)).data || []).forEach(p => (names[p.id] = { name: p.name || "", en: p.name_en || "" }));
   // 本人確認の申請がある先生のレビュー数（取り消した先生を削除してよいかの判断に使う）
@@ -1953,7 +1993,13 @@ async function loadAdmin() {
   tr.forEach(r => (targets["review|" + r.id] = { text: r.body, title: `${names[r.professor_id] ? pName(names[r.professor_id]) : ""}　${r.course}`, href: "#p." + r.professor_id, hidden: r.status === "hidden", table: "reviews" }));
   ts.forEach(r => (targets["school|" + r.id] = { text: r.body || "", title: uName(uniById(r.university_id)), href: "#school." + r.university_id, hidden: r.status === "hidden", table: "school_ratings" }));
   te.forEach(r => (targets["exam|" + r.id] = { text: r.memo || "", title: `${names[r.professor_id] ? pName(names[r.professor_id]) : ""}　${r.course}`, href: "#p." + r.professor_id, hidden: r.status === "hidden", table: "exams" }));
-  return { reports: rep.data, removals: rem.data, claims: cl.data, targets, log: lg.data, hiddenProfs: hp.data, pst, names, revN };
+  const nm = pid => (names[pid] ? pName(names[pid]) : "");
+  const hiddenPosts = [
+    ...hr.data.map(r => ({ id: r.id, kind: "review", table: "reviews", title: `${nm(r.professor_id)}　${r.course}`, text: r.body || "", href: "#p." + r.professor_id })),
+    ...hs.data.map(r => ({ id: r.id, kind: "school", table: "school_ratings", title: uName(uniById(r.university_id)), text: r.body || "", href: "#school." + r.university_id })),
+    ...he.data.map(r => ({ id: r.id, kind: "exam", table: "exams", title: `${nm(r.professor_id)}　${r.course}`, text: r.memo || "", href: "#p." + r.professor_id })),
+  ];
+  return { reports: rep.data, removals: rem.data, claims: cl.data, targets, log: lg.data, hiddenProfs: hp.data, hiddenPosts, pst, names, revN };
 }
 function renderAdmin(app) {
   if (!S.ISADMIN) { app.innerHTML = `<div class="notice"><b>${esc(t("adminOnly"))}</b></div>`; return; }
@@ -2018,16 +2064,20 @@ function renderAdmin(app) {
       ${r.professor_id && d.pst[r.professor_id] ? `<div class="small">${d.pst[r.professor_id] === "hidden" ? `<span class="mark warn">${esc(t("profIsHidden"))}</span>` : `<span class="mark">${esc(t("profIsShown"))}</span>`}</div>` : ""}
       <div class="row">${r.professor_id && d.pst[r.professor_id] ? (d.pst[r.professor_id] === "hidden"
         ? `<button class="btn sm" data-ahide="professors|${esc(r.professor_id)}|0">${esc(t("unhide"))}</button>`
-        : `<button class="btn sm danger" data-ahide="professors|${esc(r.professor_id)}|1" data-rr="${esc(r.id)}">${esc(t("hideProfDone"))}</button>`) : ""}<button class="btn sm ${r.status === "done" ? "" : "solid"}" data-rst="${esc(r.id)}|${r.status === "done" ? "open" : "done"}">${esc(r.status === "done" ? t("markOpen") : t("markDone"))}</button></div>
+        : `<button class="btn sm danger" data-ahide="professors|${esc(r.professor_id)}|1">${esc(t("hideProfDone"))}</button>`) : ""}<button class="btn sm ${r.status === "done" ? "" : "solid"}" data-rst="${esc(r.id)}|${r.status === "done" ? "open" : "done"}">${esc(r.status === "done" ? t("markOpen") : t("markDone"))}</button></div>
     </article>`).join("") : `<div class="notice" style="margin-top:12px">${esc(t(tabOf("removals") === "done" ? "admNoneDone" : "noRemovals"))}</div>`}
   </section>
-  <section><h2 class="admh">${esc(t("hiddenProfsTitle"))} <span class="sub">${d.hiddenProfs.length}</span></h2>
+  <section><h2 class="admh">${esc(t("hiddenProfsTitle"))} <span class="sub">${d.hiddenProfs.length + d.hiddenPosts.length}</span></h2>
     ${d.hiddenProfs.length ? d.hiddenProfs.map(p => {
       const lg = d.log.find(l => l.kind === "prof" && l.target_id === p.id && l.action === "hidden");
       const rq = d.removals.filter(r => r.professor_id === p.id);
       return `<article class="adm"><div class="l1"><b><a href="#p.${esc(p.id)}">${esc(pName({ name: p.name || "", en: p.name_en || "" }))}</a></b><span>${esc(uName(uniById(p.university_id)))}</span><span class="sub small">${esc(p.dept || "")}</span>${lg ? `<span class="sub small">${esc(t("hiddenOn", fmtDate(lg.created_at)))}</span>` : ""}${rq.length ? `<span class="mark">${esc(t("relRemovals", rq.length))}</span>` : ""}</div>
       ${lg && lg.reasons ? `<div class="small sub">${esc(lg.reasons)}</div>` : ""}
-      <div class="row">${adminHide("professors", p.id, null, true)}</div></article>`; }).join("") : `<div class="notice" style="margin-top:12px">${esc(t("noHiddenProfs"))}</div>`}
+      <div class="row">${adminHide("professors", p.id, null, true)}</div></article>`; }).join("") : ""}
+    ${d.hiddenPosts.map(h => { const lg = d.log.find(l => l.target_id === h.id && l.action === "hidden"); return `<article class="adm"><div class="l1"><b>${esc(K[h.kind] || "")}</b><a href="${h.href}">${esc(h.title)}</a>${lg ? `<span class="sub small">${esc(t("hiddenOn", fmtDate(lg.created_at)))}</span>` : ""}</div>
+      ${h.text ? `<p class="quote">${esc(h.text)}</p>` : ""}${lg && lg.reasons ? `<div class="small sub">${esc(lg.reasons)}</div>` : ""}
+      <div class="row">${adminHide(h.table, h.id, null, true)}</div></article>`; }).join("")}
+    ${d.hiddenProfs.length + d.hiddenPosts.length ? "" : `<div class="notice" style="margin-top:12px">${esc(t("noHiddenProfs"))}</div>`}
   </section>
   <section><div class="tabs"><button aria-selected="true">${esc(t("importTitle"))}</button></div>
     <p class="small">${esc(t("importLead"))}</p>

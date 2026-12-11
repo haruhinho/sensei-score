@@ -650,3 +650,23 @@ p.note::after{content:"";position:absolute;right:0;bottom:0;width:19.8px;height:
 :root[data-theme="dark"]{--note:#3B3720;--note-fold:#5A5432}
 p.note{width:fit-content;min-width:min(240px,100%);max-width:min(420px,100%);min-height:118px;box-sizing:border-box;padding:22px 22px 24px;color:var(--ink)}
 @media (max-width:640px){p.note{max-width:100%}}
+/* ポップアップ：上から決まった位置に出し、中身が増えても下にだけ伸びる。右上に× */
+.modal{place-items:start center;padding-top:max(16px,8vh)}
+.mbox{position:relative}
+.mbox > h2:first-of-type{padding-right:36px}
+.viewer .in{position:relative}
+.viewer .mclose{color:var(--paper);top:-6px;right:-6px}
+.viewer .hd{padding-right:40px}
+/* 日本語の文章は、言葉の区切り（文節）で改行して読みやすくする（対応ブラウザのみ） */
+html:lang(ja){word-break:auto-phrase}
+p, li, .notice, .faclead{text-wrap:pretty}
+.nobr{display:inline-block;max-width:100%;overflow-wrap:anywhere}
+/* 本人確認：確認コードの画面（教員の方への申請と同じ間隔に） */
+.codelead{display:flex;flex-direction:column;gap:4px}
+.codelead p{margin:0}
+.codebox{display:flex;flex-direction:column;gap:8px;max-width:none;margin-top:8px}
+.coderow{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap}
+.coderow .codein{width:220px;max-width:100%;padding:8px 0 8px .45em;font-size:24px}
+.coderow .linkbtn{margin-left:8px}
+.coderow .codein{height:44px;font-size:22px;padding:0 0 0 .45em;box-sizing:border-box}
+.coderow .btn{height:44px;box-sizing:border-box}
