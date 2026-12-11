@@ -611,5 +611,7 @@ Object.assign(T.en, {
   fileTooBig:"Each file must be 8 MB or smaller.", filesTooBig:"Files are too large (8 MB each, 16 MB in total).",
   view:"View", download:"Download", openNew:"Open in new tab", photo1:"Photo", photosN:n=>`${n} ${n===1?"photo":"photos"}`, removeN:i=>`Remove file ${i}`,
   compressing:"Compressing photo…", imgFail:"Could not load the files." });
+Object.assign(T.ja, { back:"戻る" });
+Object.assign(T.en, { back:"Back" });
 export const TERMS_VERSION="2026-10-20";
 export { T, LEGAL, PREFS, ENACTED };

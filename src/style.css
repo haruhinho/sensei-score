@@ -554,11 +554,10 @@ body.ab-locked > :not(.abwall){pointer-events:none;user-select:none}
 .ruled:focus{border-bottom-color:var(--ink)}
 .cnt{margin-top:4px}
 /* 「この先生を評価する」は中央に */
-.raterow{justify-content:center}
 /* 過去問・資料 */
 .examwarn{margin:0;font-size:16px;font-weight:700;line-height:1.7}
 .title p.lead{font-size:17px;color:var(--ink);line-height:1.8;max-width:60ch}
-.title .examwarn{margin-top:10px}
+.title p.examwarn{margin-top:0;font-size:17px;line-height:1.8;color:var(--ink);font-weight:700}
 .exbar{justify-content:flex-start;margin-top:12px}
 .exbtns{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start}
 .th.doc{width:148px}
@@ -572,3 +571,27 @@ body.ab-locked > :not(.abwall){pointer-events:none;user-select:none}
 .viewer figcaption .btn.solid{background:var(--paper);color:var(--ink)}
 .chips button{padding:6px 12px;font-size:16px;line-height:1.5}
 .mark{line-height:1.6}
+/* 同じ種類の四角（チップ）は、行の高さに引き伸ばさず、どこでも同じ高さにする */
+.chips{align-items:flex-start;align-self:start}
+.chips button{min-height:38px}
+/* 過去問タブの注意書きは、タブの線から少し離す */
+#tabbody > .examwarn{margin-top:20px}
+/* 一覧の見出しは1行に収める（「また受講したい」がずれないように） */
+@media (min-width:641px){.rrow{grid-template-columns:64px minmax(0,1.4fr) minmax(0,1fr) 64px 120px 64px}}
+.rhd span{white-space:nowrap}
+/* 新規登録の上に重ねる規約の画面 */
+.docmodal .mbox.docm{max-width:720px;height:min(780px,calc(100vh - 32px));height:min(780px,calc(100svh - 32px));padding:0;gap:0}
+.docm .doch{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--paper);border-bottom:1px solid var(--rule)}
+.docm .doch .mclose{position:static}
+.docm .docb{padding:8px 24px 24px}
+.docm .docb .doc h1{font-size:26px}
+@media (max-width:520px){.docmodal{padding:0;align-items:end}.docmodal .mbox.docm{height:92vh;height:92svh;border-width:2px 0 0}}
+/* ログイン・新規登録のポップアップは、PCでスクロールしなくても収まるように少し詰める */
+.authmodal .mbox.authm{padding:16px 22px 14px}
+.authm .auth-card{gap:11px}
+.authm .auth-card .tabs a{padding:6px 18px 6px}
+.authm .box{padding:7px 10px}
+.authm #lg-form{gap:7px}
+.authm .pwrules{gap:0;margin:0 0 2px;line-height:1.55}
+.authm .gbtn{padding-block:7px}
+.authm #lg-form .lb{margin-top:2px}
