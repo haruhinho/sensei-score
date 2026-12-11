@@ -199,7 +199,7 @@ function renderHome(app) {
   if (S.lastUni && !S.changingUni) return renderFind(app, S.lastUni);
   const empty = allUnis().length === 0;
   app.innerHTML = `<section class="home">${heroHead("home")}
-    ${S.lastUni ? `<div class="fixed"><span class="k">${esc(t("changingUni"))}</span><button class="chg" id="cancelchg">${esc(t("keepUni", uName(uniById(S.lastUni))))}</button></div>` : `<div class="fixed ph0" aria-hidden="true"></div>`}
+    <div class="fixed ph0" aria-hidden="true"></div>
     <label for="uniq">${esc(t("enterUni"))}</label>
     <input id="uniq" class="line" type="text" autocomplete="off">
     <ul class="hits" id="hits"></ul>
@@ -213,7 +213,6 @@ function renderHome(app) {
     $("#uafter").innerHTML = q ? `<div class="addrow"><a class="btn sm" href="#adduni" data-addu="${esc(inp.value.trim())}">＋ ${esc(t("addUniBtn"))}</a></div>` : "";
   };
   kbNav(inp, out, () => goUniResults("p", inp.value));
-  const c = $("#cancelchg"); if (c) c.onclick = () => { S.changingUni = false; render(); };
   typePh(inp, () => allUnis().map(uName));
   inp.focus({ preventScroll: true });
 }
@@ -435,7 +434,7 @@ function renderProf(app, pid) {
       ${alt ? `<div class="altname">${esc(alt)}</div>` : ""}
       <p class="pmeta">${p.dept ? `<a href="#dept.${esc(u.id)}~${encodeURIComponent(p.dept)}" title="${esc(t("deptListOf", dName(p.dept, p.uni)))}">${esc(dName(p.dept, p.uni))}</a>` : esc(t("deptUnset"))}　<a href="#school.${esc(u.id)}" title="${esc(t("schoolEvalOf", uName(u)))}">${esc(uName(u))}</a></p>
       ${s.n ? `<div class="figs"><div><b>${s.again != null ? s.again + "%" : "—"}</b><span>${esc(t("again"))}</span></div><div><b>${s.d.toFixed(1)}</b><span>${esc(t("diff5"))}</span></div></div>` : ""}
-      <div class="row" style="margin-top:20px">${S.AUTH === "in" ? `<a class="btn solid ratebtn" href="#rate.${esc(pid)}">${esc(t("rateThis"))}</a>` : `<div class="notice">${esc(t("needLoginRate"))}${loginLink()}</div>`}</div>
+      <div class="row raterow" style="margin-top:20px">${S.AUTH === "in" ? `<a class="btn solid ratebtn" href="#rate.${esc(pid)}">${esc(t("rateThis"))}</a>` : `<div class="notice">${esc(t("needLoginRate"))}${loginLink()}</div>`}</div>
       ${S.ISADMIN ? `<div class="row" style="margin-top:14px">${adminHide("professors", p.id, t("adminHidePage"))}</div>` : ""}
       <a class="rmlink" href="#removal.${esc(pid)}">${esc(t("removalFromProf"))}</a>
     </div>
@@ -932,20 +931,48 @@ function renderSRate(app, uid) {
    過去問・資料
    =================================================================== */
 const examTitle = x => t("examHead", x.year, t("terms")[x.term], t("kinds")[x.kind]);
+// 共有されたファイルの一覧（古い共有は写真だけ）
+const examFiles = x => Array.isArray(x.files) && x.files.length ? x.files.map((f, i) => ({ path: `${x.id}/${i}.${f.e}`, ext: f.e, name: f.n || "" }))
+  : Array.from({ length: x.pages || 0 }, (_, i) => ({ path: `${x.id}/${i}.jpg`, ext: "jpg", name: "" }));
+const EXT_LABEL = { jpg: "photo", pdf: "PDF", docx: "Word", doc: "Word", pptx: "PowerPoint", ppt: "PowerPoint", xlsx: "Excel", xls: "Excel" };
+const extLabel = e => (EXT_LABEL[e] === "photo" ? t("photo1") : EXT_LABEL[e] || e.toUpperCase());
+// 「写真2枚・PDF」のように中身をまとめて書く
+function examSummary(x) {
+  const fs = examFiles(x), n = fs.filter(f => f.ext === "jpg").length, docs = fs.filter(f => f.ext !== "jpg");
+  return [n ? t("photosN", n) : "", ...docs.map(f => extLabel(f.ext))].filter(Boolean).join("・");
+}
+// ダウンロードするときのファイル名（元の名前がなければ「授業名_1.pdf」のようにする）
+const dlName = (x, f, i) => f.name || `${String(x.course || "exam").replace(/[\\/:*?"<>|]/g, "")}_${i + 1}.${f.ext}`;
+async function signedUrls(x, opts) {
+  const fs = examFiles(x);
+  return Promise.all(fs.map(async (f, i) => {
+    const { data } = await sb.storage.from("exams").createSignedUrl(f.path, 600, opts ? { download: dlName(x, f, i) } : undefined);
+    return { ...f, i, url: data && data.signedUrl };
+  }));
+}
+async function downloadExam(x) {
+  const list = (await signedUrls(x, true)).filter(f => f.url);
+  if (!list.length) return toast(t("imgFail"));
+  for (const f of list) {
+    const a = document.createElement("a"); a.href = f.url; a.rel = "noopener"; a.download = ""; document.body.appendChild(a); a.click(); a.remove();
+    await new Promise(r => setTimeout(r, 500));
+  }
+}
 function drawExams(p, list) {
   const el = $("#tabbody");
   if (S.AUTH !== "in") { el.innerHTML = `<div class="notice" style="margin-top:16px"><b>${esc(t("examLoginOnly"))}</b>${loginLink()}</div>`; return; }
   if (list === undefined) { el.innerHTML = LOADING(); return; }
   if (isErr(list)) { el.innerHTML = LOADFAIL(); return; }
-  el.innerHTML = `<div class="tabbar"><span class="small sub">${esc(t("examWarn"))}</span><a class="btn sm" href="#exam.${esc(p.id)}">${esc(t("shareExam"))}</a></div>
+  el.innerHTML = `<p class="examwarn">${esc(t("examWarn"))}</p><div class="tabbar exbar"><a class="btn sm solid" href="#exam.${esc(p.id)}">${esc(t("shareExam"))}</a></div>
   ${list.length ? list.map((x, i) => `
     <article class="ex">
-      <div><div class="t">${esc(examTitle(x))}</div><div class="m"><span>${esc(cName(x.course))}</span><span>${esc(t("pages", x.pages))}</span><span>${esc(t("sharedOn", fmtDate(x.created_at)))}</span></div></div>
-      <button class="btn sm" data-open="${i}">${esc(t("view"))}</button>
+      <div><div class="t">${esc(examTitle(x))}</div><div class="m"><span>${esc(cName(x.course))}</span><span>${esc(examSummary(x))}</span><span>${esc(t("sharedOn", fmtDate(x.created_at)))}</span></div></div>
+      <div class="exbtns"><button class="btn sm solid" data-open="${i}">${esc(t("view"))}</button><button class="btn sm" data-dl="${i}">${esc(t("download"))}</button></div>
       ${x.memo ? trP(x.id, x.memo) : ""}
       <div class="ft"><span>${esc(t("anon"))}</span>${x.memo ? trB(x.id, x.memo) : ""}${x.is_mine ? `<span class="mark me">${esc(t("myShare"))}</span><button class="del" data-edel="${i}">${esc(t("del"))}</button>` : reportBtn("exam", x.id)}${S.ISADMIN ? adminHide("exams", x.id) + adminDel("exam", x.id) : ""}</div>
     </article>`).join("") : `<div class="notice" style="margin-top:16px">${esc(t("noExam"))}</div>`}`;
   el.querySelectorAll("[data-open]").forEach(b => (b.onclick = () => openExam(list[+b.dataset.open])));
+  el.querySelectorAll("[data-dl]").forEach(b => (b.onclick = async () => { b.disabled = true; try { await downloadExam(list[+b.dataset.dl]); } finally { b.disabled = false; } }));
   el.querySelectorAll("[data-edel]").forEach(b => (b.onclick = async () => {
     if (!(await askDelete(t("cfExam")))) return;
     try { await api("delete-exam", { id: list[+b.dataset.edel].id }); invalidate("exams:" + p.id, "me"); toast(t("deleted")); render(); }
@@ -953,19 +980,27 @@ function drawExams(p, list) {
   }));
 }
 function openExam(x) {
-  const v = modal(`<div class="in"><div class="hd"><b></b><button class="btn sm solid" data-close></button></div><div id="vpages" style="display:flex;flex-direction:column;gap:12px;color:var(--paper)"></div></div>`, "viewer");
+  const v = modal(`<div class="in"><div class="hd"><b></b><button class="btn sm solid" data-close></button></div><div id="vpages" style="display:flex;flex-direction:column;gap:16px;color:var(--paper)"></div></div>`, "viewer");
   v.querySelector("b").textContent = `${examTitle(x)}　${x.course}`;
   v.querySelector("[data-close]").textContent = t("close");
   const box = v.querySelector("#vpages"); box.textContent = t("loading2");
   (async () => {
-    const urls = [];
-    for (let i = 0; i < x.pages; i++) {
-      const { data } = await sb.storage.from("exams").createSignedUrl(`${x.id}/${i}.jpg`, 600);
-      if (data && data.signedUrl) urls.push(data.signedUrl);
-    }
+    const [show, dl] = await Promise.all([signedUrls(x, false), signedUrls(x, true)]);
     if (!v.isConnected) return;
-    if (!urls.length) { box.textContent = t("imgFail"); return; }
-    box.innerHTML = ""; urls.forEach((s, i) => { const im = new Image(); im.alt = t("pageN", i + 1); im.src = s; box.appendChild(im); });
+    if (!show.some(f => f.url)) { box.textContent = t("imgFail"); return; }
+    box.innerHTML = "";
+    show.forEach((f, i) => {
+      if (!f.url) return;
+      const fig = document.createElement("figure"); fig.className = "vf";
+      const cap = document.createElement("figcaption");
+      const nm = document.createElement("span"); nm.textContent = f.ext === "jpg" ? t("pageN", i + 1) : `${extLabel(f.ext)}　${dlName(x, f, i)}`;
+      cap.appendChild(nm);
+      if (f.ext === "pdf") { const o = document.createElement("a"); o.className = "btn sm"; o.href = f.url; o.target = "_blank"; o.rel = "noopener"; o.textContent = t("openNew"); cap.appendChild(o); }
+      if (dl[i] && dl[i].url) { const a = document.createElement("a"); a.className = "btn sm solid"; a.href = dl[i].url; a.rel = "noopener"; a.textContent = t("download"); cap.appendChild(a); }
+      fig.appendChild(cap);
+      if (f.ext === "jpg") { const im = new Image(); im.alt = t("pageN", i + 1); im.src = f.url; fig.appendChild(im); }
+      box.appendChild(fig);
+    });
   })();
 }
 async function compressImage(file) {
@@ -990,12 +1025,12 @@ function renderExamForm(app, pid) {
   if (!p) { app.innerHTML = notFound(); return; }
   if (S.AUTH !== "in") { app.innerHTML = `${crumb(["#p." + pid, "← " + pName(p)])}<div class="notice"><b>${esc(t("needLoginExam"))}</b>${loginLink()}</div>`; autoAuth(); return; }
   const u = uniById(p.uni) || { id: p.uni }, thisYear = new Date().getFullYear();
-  if (!S.form || S.form.kind !== "exam" || S.form.pid !== pid) S.form = { kind: "exam", pid, course: "", year: String(thisYear), term: null, ekind: null, imgs: [], text: "", a1: false, a2: false };
+  if (!S.form || S.form.kind !== "exam" || S.form.pid !== pid) S.form = { kind: "exam", pid, course: "", year: String(thisYear), term: null, ekind: null, items: [], text: "", a1: false, a2: false };
   const f = S.form, rs = peek("revs:" + pid);
   const courses = Array.isArray(rs) ? [...new Set(rs.map(r => r.course))] : [];
   app.innerHTML = `
   ${crumb(["#home", t("top")], ["#u." + u.id, uName(u)], ["#p." + pid, pName(p)], [null, t("examCrumb")])}
-  <section class="title"><h1>${esc(t("shareExam"))}</h1><p>${esc(t("examLead", pName(p)))}</p></section>
+  <section class="title"><h1>${esc(t("shareExam"))}</h1><p class="lead">${esc(t("examLead", pName(p)))}</p><p class="examwarn">${esc(t("examWarn"))}</p></section>
   <form id="ef" novalidate style="display:flex;flex-direction:column;gap:20px">
     <div class="sheet">
       <div class="q"><label class="lb" for="e-course">${esc(t("course"))}<small>${esc(t("required"))}</small></label><div><input id="e-course" type="text" list="ecl" maxlength="60" value="${esc(f.course)}"><datalist id="ecl">${courses.map(c => `<option value="${esc(c)}"></option>`).join("")}</datalist></div></div>
@@ -1003,7 +1038,7 @@ function renderExamForm(app, pid) {
       <div class="q"><span class="lb">${esc(t("term"))}<small>${esc(t("required"))}</small></span>${chips("e-term", TERMS, f.term, o => t("terms")[o])}</div>
       <div class="q"><span class="lb">${esc(t("kind"))}<small>${esc(t("required"))}</small></span>${chips("e-kind", KINDS, f.ekind, o => t("kinds")[o])}</div>
       <div class="q"><label class="lb" for="e-file">${esc(t("photos"))}<small>${esc(t("photosRule"))}</small></label>
-        <div style="display:flex;flex-direction:column;gap:10px;min-width:0"><input id="e-file" type="file" accept="image/jpeg,image/png,image/webp" multiple><div class="thumbs" id="e-thumbs"></div><span class="small sub" id="e-fmsg"></span></div></div>
+        <div style="display:flex;flex-direction:column;gap:10px;min-width:0"><input id="e-file" type="file" accept="image/jpeg,image/png,image/webp,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,application/pdf" multiple><div class="thumbs" id="e-thumbs"></div><span class="small sub" id="e-fmsg"></span></div></div>
       <div class="q"><label class="lb" for="f-text">${esc(t("memo"))}<small>${esc(t("memoRule"))}</small></label>
         <div><textarea id="f-text" class="ruled" maxlength="300" style="min-height:6em">${esc(f.text)}</textarea></div></div>
       <div class="q"><span class="lb">${esc(t("confirm"))}<small>${esc(t("required"))}</small></span><div style="display:flex;flex-direction:column;gap:8px">
@@ -1020,21 +1055,31 @@ function renderExamForm(app, pid) {
   const ta = $("#f-text"); ta.oninput = e => { f.text = e.target.value; f.started = true; };
   const drawThumbs = () => {
     const box = $("#e-thumbs"); box.innerHTML = "";
-    f.imgs.forEach((d, i) => {
-      const w = document.createElement("div"); w.className = "th";
-      const im = new Image(); im.src = d; im.alt = t("pageN", i + 1);
+    f.items.forEach((it, i) => {
+      const w = document.createElement("div"); w.className = "th" + (it.ext === "jpg" ? "" : " doc");
+      if (it.ext === "jpg") { const im = new Image(); im.src = "data:image/jpeg;base64," + it.data; im.alt = t("pageN", i + 1); w.appendChild(im); }
+      else { const d = document.createElement("div"); d.className = "docchip"; const k = document.createElement("b"); k.textContent = extLabel(it.ext); const n = document.createElement("span"); n.textContent = it.name; d.append(k, n); w.appendChild(d); }
       const rm = document.createElement("button"); rm.type = "button"; rm.className = "x"; rm.textContent = "×"; rm.setAttribute("aria-label", t("removeN", i + 1));
-      rm.onclick = () => { f.imgs.splice(i, 1); drawThumbs(); };
-      w.append(im, rm); box.appendChild(w);
+      rm.onclick = () => { f.items.splice(i, 1); drawThumbs(); };
+      w.appendChild(rm); box.appendChild(w);
     });
   };
   drawThumbs();
+  const DOC_EXT = ["pdf", "docx", "pptx", "xlsx", "doc", "ppt", "xls"];
+  const readB64 = file => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).replace(/^data:[^,]*,/, "")); r.onerror = rej; r.readAsDataURL(file); });
   $("#e-file").onchange = async e => {
-    const files = [...e.target.files]; e.target.value = ""; const fm = $("#e-fmsg"); f.started = true;
+    const files = [...e.target.files]; e.target.value = ""; const fm = $("#e-fmsg"); f.started = true; fm.textContent = "";
     for (const file of files) {
-      if (f.imgs.length >= 6) { fm.textContent = t("max6"); break; }
-      fm.textContent = t("compressing");
-      try { f.imgs.push(await compressImage(file)); fm.textContent = ""; } catch { fm.textContent = t("badImg"); }
+      if (f.items.length >= 5) { fm.textContent = t("max6"); break; }
+      const ext = (file.name.split(".").pop() || "").toLowerCase();
+      if (DOC_EXT.includes(ext)) {
+        if (file.size > 8_000_000) { fm.textContent = t("fileTooBig"); continue; }
+        if (f.items.reduce((n, x) => n + x.size, 0) + file.size > 16_000_000) { fm.textContent = t("filesTooBig"); continue; }
+        try { f.items.push({ ext, name: file.name.slice(0, 100), size: file.size, data: await readB64(file) }); } catch { fm.textContent = t("badFile"); }
+      } else if (/^image\//.test(file.type) || /^(jpe?g|png|webp|heic)$/.test(ext)) {
+        fm.textContent = t("compressing");
+        try { const d = await compressImage(file); const data = d.replace(/^data:image\/jpeg;base64,/, ""); f.items.push({ ext: "jpg", name: "", size: Math.round(data.length * 0.75), data }); fm.textContent = ""; } catch { fm.textContent = t("badImg"); }
+      } else { fm.textContent = t("badFile"); }
       drawThumbs();
     }
   };
@@ -1045,11 +1090,11 @@ function renderExamForm(app, pid) {
     if (!course) return setMsg(t("eCourse"), 1);
     if (!f.term) return setMsg(t("eTerm"), 1);
     if (!f.ekind) return setMsg(t("eKind"), 1);
-    if (!f.imgs.length) return setMsg(t("ePhoto"), 1);
+    if (!f.items.length) return setMsg(t("ePhoto"), 1);
     if (!f.a1 || !f.a2) return setMsg(t("eAgree"), 1);
-    S.busy = true; const btn = $("#f-sub"); btn.disabled = true; setMsg(memo ? t("aiMemo") : t("saving", f.imgs.length, f.imgs.length));
+    S.busy = true; const btn = $("#f-sub"); btn.disabled = true; setMsg(memo ? t("aiMemo") : t("saving", f.items.length, f.items.length));
     try {
-      const res = await api("post-exam", { professorId: pid, course, year: Number(f.year), term: f.term, kind: f.ekind, memo, images: f.imgs, lang: S.LANG });
+      const res = await api("post-exam", { professorId: pid, course, year: Number(f.year), term: f.term, kind: f.ekind, memo, files: f.items.map(x => ({ ext: x.ext, name: x.name, data: x.data })), lang: S.LANG });
       if (!res.ok) { setMsg(""); checkBox($("#f-check"), res.check, ta, 300); return; }
       S.form = null; S.profTab = "exam"; invalidate("exams:" + pid, "me"); go("p." + pid); toast(t("shared"));
     } catch (err) { setMsg(errText(err), 1); }
@@ -1138,7 +1183,8 @@ function renderRemoval(app, pid) {
   const p = pid ? profById(pid) : null;
   if (!S.form || S.form.kind !== "removal") {
     const u = p ? uniById(p.uni) : null;
-    S.form = { kind: "removal", name: p ? pName(p) : "", uni: u ? uName(u) : "", role: null, scope: null, target: p ? pName(p) : "", reason: "", email: "", agree: false, done: false };
+    // お名前は入れておかない（依頼する人の名前なので）。大学と先生は、先生のページから来たときだけ入れておく
+    S.form = { kind: "removal", name: "", uniId: u ? u.id : "", uni: u ? uName(u) : "", role: null, scope: null, scopeNote: "", pid: p ? p.id : "", target: p ? pName(p) : "", reason: "", agree: false, done: false };
   }
   const f = S.form;
   if (f.done) { app.innerHTML = `${crumb(["#home", t("top")], [null, t("removalTitle")])}<div class="notice"><b>${esc(t("removalDone"))}</b></div>`; return; }
@@ -1149,31 +1195,69 @@ function renderRemoval(app, pid) {
   <section class="title"><h1>${esc(t("removalTitle"))}</h1></section>
   <form id="rmf" novalidate style="display:flex;flex-direction:column;gap:20px">
     <div class="sheet">
-      <div class="q"><label class="lb" for="r-name">${esc(t("rName"))}<small>${esc(t("required"))}</small></label><input id="r-name" type="text" maxlength="60" value="${esc(f.name)}"></div>
-      <div class="q"><label class="lb" for="r-uni">${esc(t("rUni"))}<small>${esc(t("required"))}</small></label><input id="r-uni" type="text" maxlength="80" value="${esc(f.uni)}"></div>
-      <div class="q"><label class="lb" for="r-target">${esc(t("rTarget"))}<small>${esc(t("required"))}</small></label><div><input id="r-target" type="text" maxlength="200" value="${esc(f.target)}"></div></div>
-      <div class="q"><span class="lb">${esc(t("rScope"))}<small>${esc(t("required"))}</small></span>${chips("r-scope", Object.keys(SC), f.scope, k => SC[k])}</div>
+      <div class="q"><label class="lb" for="r-name">${esc(t("rName"))}<small>${esc(t("required"))}</small></label><input id="r-name" type="text" maxlength="60" autocomplete="name" value="${esc(f.name)}"></div>
       <div class="q"><span class="lb">${esc(t("rRole"))}<small>${esc(t("required"))}</small></span>${chips("r-role", Object.keys(RO), f.role, k => RO[k])}</div>
-      <div class="q"><label class="lb" for="r-reason">${esc(t("rReason"))}<small>${esc(t("rReasonRule"))}</small></label><textarea id="r-reason" class="ruled" maxlength="1000">${esc(f.reason)}</textarea></div>
+      <div class="q"><label class="lb" for="r-uni">${esc(t("rUni"))}<small>${esc(t("required"))}</small></label><div style="position:relative;min-width:0"><input id="r-uni" type="text" maxlength="80" autocomplete="off" value="${esc(f.uni)}"><ul class="dd" id="r-udd" hidden></ul></div></div>
+      <div class="q"><label class="lb" for="r-target">${esc(t("rTarget"))}<small>${esc(t("required"))}</small></label><div style="position:relative;min-width:0"><input id="r-target" type="text" maxlength="200" autocomplete="off" value="${esc(f.target)}"><ul class="dd" id="r-pdd" hidden></ul></div></div>
+      <div class="q"><span class="lb">${esc(t("rScope"))}<small>${esc(t("required"))}</small></span><div>${chips("r-scope", Object.keys(SC), f.scope, k => SC[k])}
+        <div id="r-snw" ${f.scope === "other" ? "" : "hidden"} style="margin-top:12px"><label class="lb" for="r-snote" style="display:block;margin-bottom:4px">${esc(t("rScopeNote"))}</label><textarea id="r-snote" class="ruled" maxlength="300" style="min-height:3em">${esc(f.scopeNote)}</textarea></div></div></div>
+      <div class="q"><label class="lb" for="r-reason">${esc(t("rReason"))}<small>${esc(t("required"))}</small></label><textarea id="r-reason" class="ruled" maxlength="1000">${esc(f.reason)}</textarea></div>
       <div class="q"><span class="lb">${esc(t("confirm"))}<small>${esc(t("required"))}</small></span><label class="agree"><input type="checkbox" id="r-agree" ${f.agree ? "checked" : ""}>${esc(t("rAgree"))}</label></div>
     </div>
     <div class="row"><button class="btn solid" type="submit" id="r-sub">${esc(t("send"))}</button><span class="msg" id="r-msg"></span></div>
   </form>`;
-  bindChoice("r-role", v => (f.role = v), true); bindChoice("r-scope", v => (f.scope = v), true);
-  for (const [id, k] of [["r-name", "name"], ["r-uni", "uni"], ["r-target", "target"], ["r-reason", "reason"]]) $("#" + id).oninput = e => { f[k] = e.target.value; f.started = true; };
+  bindChoice("r-role", v => (f.role = v), true);
+  bindChoice("r-scope", v => { f.scope = v; $("#r-snw").hidden = v !== "other"; if (v === "other") $("#r-snote").focus(); }, true);
+  for (const [id, k] of [["r-name", "name"], ["r-reason", "reason"], ["r-snote", "scopeNote"]]) $("#" + id).oninput = e => { f[k] = e.target.value; f.started = true; };
+  // 大学：一覧から候補を出す（一覧にない名前もそのまま送れる）
+  const ui = $("#r-uni"), udd = $("#r-udd"), pi = $("#r-target"), pdd = $("#r-pdd");
+  const showU = () => {
+    const q = norm(ui.value); const hits = q ? allUnis().filter(u => uniMatches(u, q)).slice(0, 8) : [];
+    if (!hits.length) { udd.hidden = true; return; }
+    udd.innerHTML = hits.map(u => `<li><a href="#" data-uid="${esc(u.id)}"><span>${esc(uName(u))}</span><span class="sub">${esc(uPref(u))}</span></a></li>`).join(""); udd.hidden = false;
+    udd.querySelectorAll("a").forEach(a => { a.onmousedown = e => e.preventDefault(); a.onclick = e => { e.preventDefault(); f.uniId = a.dataset.uid; f.uni = uName(uniById(f.uniId)); ui.value = f.uni; udd.hidden = true; profsOf(f.uniId); pi.focus(); }; });
+  };
+  ui.oninput = () => { f.uni = ui.value; f.uniId = ""; f.started = true; showU(); }; ui.onblur = () => (udd.hidden = true); kbNav(ui, udd, showU);
+  // 対象の先生：大学を選んでいればその大学の先生から、選んでいなければ全大学の先生から候補を出す
+  let seq = 0;
+  const pickP = p => { f.pid = p.id; f.target = pName(p); pi.value = f.target; pdd.hidden = true; if (!f.uniId && p.uni && uniById(p.uni)) { f.uniId = p.uni; f.uni = uName(uniById(p.uni)); ui.value = f.uni; } };
+  const drawP = list => {
+    if (!list.length) { pdd.hidden = true; return; }
+    pdd.innerHTML = list.map(p => `<li><a href="#" data-pid="${esc(p.id)}"><span>${esc(pName(p))}<span class="sub">　${esc([f.uniId ? "" : uName(uniById(p.uni)), dName(p.dept, p.uni)].filter(Boolean).join("・"))}</span></span></a></li>`).join(""); pdd.hidden = false;
+    pdd.querySelectorAll("a").forEach(a => { a.onmousedown = e => e.preventDefault(); a.onclick = e => { e.preventDefault(); pickP(list.find(x => x.id === a.dataset.pid)); }; });
+  };
+  const showP = () => {
+    const q = norm(pi.value), my = ++seq;
+    if (!q) { pdd.hidden = true; return; }
+    if (f.uniId) { const list = peek("profs:" + f.uniId); drawP(Array.isArray(list) ? list.filter(p => profMatches(p, q)).slice(0, 8) : []); return; }
+    clearTimeout(pi.t);
+    pi.t = setTimeout(async () => {
+      const v = pi.value.normalize("NFKC").trim().replace(/[%_,()*\\]/g, "");
+      if ([...v].length < 2) { if (my === seq) pdd.hidden = true; return; }
+      const pats = [...new Set([v, v.split(/\s+/).reverse().join(" ")])].map(x => "%" + x.replace(/\s+/g, "%") + "%");
+      const ors = pats.flatMap(pt => [`name.ilike.${pt}`, `name_en.ilike.${pt}`, `kana.ilike.${pt}`]).join(",");
+      const { data } = await sb.from("professors").select("id,name,name_en,kana,dept,dept_en,university_id").eq("status", "active").or(ors).limit(8);
+      if (my !== seq || !Array.isArray(data)) return;
+      drawP(data.map(r => ({ id: r.id, name: r.name || "", en: r.name_en || "", kana: r.kana || "", dept: r.dept || "", deptEn: r.dept_en || "", uni: r.university_id })));
+    }, 250);
+  };
+  pi.onfocus = () => { if (f.uniId) profsOf(f.uniId); };
+  pi.oninput = () => { f.target = pi.value; f.pid = ""; f.started = true; showP(); }; pi.onblur = () => (pdd.hidden = true); kbNav(pi, pdd, showP);
   $("#r-agree").onchange = e => (f.agree = e.target.checked);
   $("#rmf").onsubmit = async e => {
     e.preventDefault(); if (S.busy) return;
     const msg = $("#r-msg"), setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
     if (!f.name.trim()) return setMsg(t("eRName"), 1);
+    if (!f.role) return setMsg(t("eRRole"), 1);
     if (!f.uni.trim()) return setMsg(t("eRUni"), 1);
     if (!f.target.trim()) return setMsg(t("eRTarget"), 1);
     if (!f.scope) return setMsg(t("eRScope"), 1);
-    if (!f.role) return setMsg(t("eRRole"), 1);
+    if (f.scope === "other" && !f.scopeNote.trim()) return setMsg(t("eRScopeNote"), 1);
     if (!f.reason.trim()) return setMsg(t("eRReason"), 1);
     if (!f.agree) return setMsg(t("eRAgree"), 1);
     S.busy = true; $("#r-sub").disabled = true;
-    const { error } = await sb.from("removal_requests").insert({ user_id: S.MYID, name: f.name.trim().slice(0, 60), university: f.uni.trim().slice(0, 80), role: f.role, scope: f.scope, target: f.target.trim().slice(0, 200), reason: f.reason.trim().slice(0, 1000), email: String((S.ME && S.ME.email) || "").slice(0, 120), professor_id: pid && /^[0-9a-f-]{36}$/.test(pid) ? pid : null });
+    const prof = f.pid || pid;
+    const { error } = await sb.from("removal_requests").insert({ user_id: S.MYID, name: f.name.trim().slice(0, 60), university: f.uni.trim().slice(0, 80), role: f.role, scope: f.scope, scope_note: f.scope === "other" ? f.scopeNote.trim().slice(0, 300) : null, target: f.target.trim().slice(0, 200), reason: f.reason.trim().slice(0, 1000), email: String((S.ME && S.ME.email) || "").slice(0, 120), professor_id: prof && /^[0-9a-f-]{36}$/.test(prof) ? prof : null });
     S.busy = false;
     if (error) { $("#r-sub").disabled = false; return setMsg(t("reportFail"), 1); }
     f.done = true; invalidate("me", "admin"); render(); window.scrollTo(0, 0); toast(t("removalSent"));
@@ -1840,7 +1924,8 @@ function renderAdmin(app) {
   <section>${admHead("removals", t("adminRemovals"), RM)}
     ${RM.cur.length ? RM.cur.map(r => `<article class="adm">
       <div class="l1"><b>${esc(str(r.name, 60))}</b><span>${esc(str(r.university, 80))}</span><span class="mark">${esc(RO[r.role] || "")}</span><span class="mark">${esc(SC[r.scope] || "")}</span><span class="mark ${r.status === "done" ? "ok" : "warn"}">${esc(r.status === "done" ? t("stDone") : t("stOpen"))}</span><span class="sub small">${fmtDate(r.created_at)}</span></div>
-      <div class="small"><b>${esc(t("rTarget"))}：</b>${esc(str(r.target, 200))}</div>
+      <div class="small"><b>${esc(t("rTarget"))}：</b>${r.professor_id ? `<a href="#p.${esc(r.professor_id)}">${esc(str(r.target, 200))}</a>` : esc(str(r.target, 200))}</div>
+      ${r.scope_note ? `<div class="small"><b>${esc(SC.other)}：</b>${esc(str(r.scope_note, 300))}</div>` : ""}
       <p class="quote">${esc(str(r.reason, 1000))}</p>
       <div class="small"><b>${esc(t("rEmail"))}：</b><span class="sel">${esc(str(r.email, 120))}</span></div>
       <div class="row"><button class="btn sm ${r.status === "done" ? "" : "solid"}" data-rst="${esc(r.id)}|${r.status === "done" ? "open" : "done"}">${esc(r.status === "done" ? t("markOpen") : t("markDone"))}</button></div>
@@ -2247,6 +2332,20 @@ function applyTheme(v) {
   const r = document.documentElement;
   if (v === "light" || v === "dark") r.dataset.theme = v; else delete r.dataset.theme;
 }
+/* 複数行の入力欄には、いつも文字数を出す（個別に数えている欄はそのまま） */
+function autoCounters() {
+  document.querySelectorAll("textarea[maxlength]:not([data-cnt])").forEach(ta => {
+    ta.dataset.cnt = "1";
+    const nx = ta.nextElementSibling;
+    if (nx && nx.classList.contains("cnt")) return;
+    // 入力欄が表の列に直接置かれているときは、文字数を同じ列に並べるために包む
+    if (ta.parentElement && ta.parentElement.classList.contains("q")) { const w = document.createElement("div"); w.style.minWidth = "0"; ta.before(w); w.appendChild(ta); }
+    const max = +ta.getAttribute("maxlength"), c = document.createElement("div"); c.className = "cnt";
+    const up = () => { c.textContent = t("cnt", [...ta.value].length, max); };
+    ta.after(c); up(); ta.addEventListener("input", up);
+  });
+}
+new MutationObserver(() => autoCounters()).observe(document.documentElement, { childList: true, subtree: true });
 async function boot() {
   initBar(); paintStatic(); renderAuth();
   if (!configured) { render(); return; }

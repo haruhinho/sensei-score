@@ -1,21 +1,29 @@
-// 過去問・資料を共有する（写真は非公開の保存場所に置き、ログインした人だけが見られる）
+// 過去問・資料を共有する（写真・PDF・Office のファイルは非公開の保存場所に置き、ログインした人だけが見られる）
 import { handler, json, fail, readJson, requireUser, db, storage, moderate, str, intIn, isUuid } from "../../server/lib.js";
+import { EXAM_TYPES, EXAM_MAX_FILES, EXAM_MAX_IMAGE, EXAM_MAX_DOC, EXAM_MAX_TOTAL, looksLike } from "../../server/exam-files.js";
 const TERMS = ["前期", "後期", "通年", "集中"], KINDS = ["期末試験", "中間試験", "小テスト", "レポート課題", "その他"];
 
 export const onRequestPost = handler(async ({ request, env }) => {
   const user = await requireUser(request, env);
-  const b = await readJson(request, 3_000_000);
+  const b = await readJson(request, 22_000_000);
   const lang = b.lang === "en" ? "en" : "ja";
   const course = str(b.course, 60), memo = str(b.memo, 300), year = intIn(b.year, 2000, 2100);
   if (!isUuid(b.professorId) || !course || year == null || !TERMS.includes(b.term) || !KINDS.includes(b.kind)) return fail("invalid");
-  const imgs = Array.isArray(b.images) ? b.images : [];
-  if (imgs.length < 1 || imgs.length > 6) return fail("invalid_images");
-  const bins = [];
-  for (const d of imgs) {
-    if (typeof d !== "string" || !d.startsWith("data:image/jpeg;base64,")) return fail("invalid_images");
-    const bin = Uint8Array.from(atob(d.slice(23)), c => c.charCodeAt(0));
-    if (bin.length > 400_000) return fail("image_too_large");
-    bins.push(bin);
+  // 古い画面からの送信（写真だけ）にも対応する
+  const raw = Array.isArray(b.files) ? b.files : Array.isArray(b.images) ? b.images.map(d => ({ ext: "jpg", name: "", data: typeof d === "string" ? d.replace(/^data:image\/jpeg;base64,/, "") : "" })) : [];
+  if (raw.length < 1 || raw.length > EXAM_MAX_FILES) return fail("invalid_images");
+  const bins = [], meta = []; let total = 0;
+  for (const f of raw) {
+    const ext = f && typeof f.ext === "string" ? f.ext.toLowerCase() : "";
+    if (!EXAM_TYPES[ext] || typeof f.data !== "string") return fail("invalid_file");
+    let bin;
+    try { bin = Uint8Array.from(atob(f.data), c => c.charCodeAt(0)); } catch { return fail("invalid_file"); }
+    if (bin.length > (ext === "jpg" ? EXAM_MAX_IMAGE : EXAM_MAX_DOC)) return fail("file_too_large");
+    if (!looksLike(ext, bin)) return fail("invalid_file");
+    total += bin.length; if (total > EXAM_MAX_TOTAL) return fail("file_too_large");
+    // 元のファイル名は表示とダウンロードのためだけに残す（パスには使わない）
+    const name = str(String(f.name || "").replace(/[\\/\u0000-\u001f]/g, "").normalize("NFC"), 100);
+    bins.push(bin); meta.push({ e: ext, n: name, s: bin.length });
   }
   const prof = await db(env, `professors?id=eq.${b.professorId}&status=eq.active&select=id`);
   if (!prof.length) return fail("not_found", 404);
@@ -27,12 +35,13 @@ export const onRequestPost = handler(async ({ request, env }) => {
   const written = [];
   try {
     for (let i = 0; i < bins.length; i++) {
-      await storage(env, `object/exams/${id}/${i}.jpg`, { method: "POST", body: bins[i], contentType: "image/jpeg" });
-      written.push(`${id}/${i}.jpg`);
+      const ext = meta[i].e;
+      await storage(env, `object/exams/${id}/${i}.${ext}`, { method: "POST", body: bins[i], contentType: EXAM_TYPES[ext] });
+      written.push(`${id}/${i}.${ext}`);
     }
     await db(env, "exams", {
       method: "POST", prefer: "return=minimal",
-      body: { id, professor_id: b.professorId, user_id: user.id, course, year, term: b.term, kind: b.kind, pages: bins.length, memo: memo || null },
+      body: { id, professor_id: b.professorId, user_id: user.id, course, year, term: b.term, kind: b.kind, pages: bins.length, files: meta, memo: memo || null },
     });
   } catch (e) {
     if (written.length) await storage(env, "object/exams", { method: "DELETE", body: JSON.stringify({ prefixes: written }), contentType: "application/json" }).catch(() => {});

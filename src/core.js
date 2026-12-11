@@ -136,7 +136,8 @@ export function errText(e) {
   if (c === "ai_not_configured" || c === "ai_error") return t("aiDown");
   if (c === "ai_rate_limited") return t("aiLimitPost");
   if (c === "not_signed_in") return t("needLoginRate");
-  if (c === "image_too_large") return t("imgTooLarge");
+  if (c === "image_too_large" || c === "file_too_large" || c === "too_large") return t("filesTooBig");
+  if (c === "invalid_file" || c === "invalid_images") return t("badFile");
   if (c === "23505") return t("dupReview");
   return t("postFail");
 }

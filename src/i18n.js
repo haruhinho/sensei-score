@@ -591,5 +591,25 @@ Object.assign(T.en,{
  cUniPh:"Type your university and pick from the list", cTitlePh:"e.g. Associate Professor", cProf:"Your name", cProfPh:"Type your name and pick from the list", eCProf:"Pick your name from the list.",
  cAgree:"I am this professor and this request is truthful"
 });
+Object.assign(T.ja, { roles:{self:"本人（教員）",staff:"大学の職員",student:"学生",other:"その他"}, scopes:{page:"先生のページ全体",review:"特定のレビュー",exam:"共有された過去問・資料",other:"その他"},
+  rName:"依頼する方のお名前", rRole:"あなたの立場", eRRole:"あなたの立場を選んでください。", rTarget:"対象の先生", rScopeNote:"どのような内容か、具体的に書いてください", eRScopeNote:"「その他」の内容を書いてください。",
+  removalFromProf:"不適切な内容の削除を依頼する" });
+Object.assign(T.en, { roles:{self:"The professor",staff:"University staff",student:"Student",other:"Other"}, scopes:{page:"The whole professor page",review:"Specific reviews",exam:"Shared past exam",other:"Other"},
+  rName:"Your name (requester)", rRole:"Who you are", eRRole:"Choose who you are.", rTarget:"Professor", rScopeNote:"Describe what it is", eRScopeNote:"Describe the \"Other\" item.",
+  removalFromProf:"Request removal of inappropriate content" });
+Object.assign(T.ja, {
+  examLead:n=>`${n} 先生の授業の過去問や資料を共有できます。写真・PDF・Word・PowerPoint・Excel のファイルを5件まで選べます。共有したものは、ログインした人だけが見られます。`,
+  photos:"ファイル", photosRule:"必須・5件まで", max6:"ファイルは5件までです。", ePhoto:"ファイルを1件以上選んでください。",
+  badFile:"共有できないファイルがありました。写真・PDF・Word・PowerPoint・Excel のファイルを選んでください。",
+  fileTooBig:"1件 8MB までのファイルを選んでください。", filesTooBig:"ファイルが大きすぎます（1件 8MB・合計 16MB まで）。",
+  view:"表示する", download:"ダウンロード", openNew:"新しいタブで開く", photo1:"写真", photosN:n=>`写真${n}枚`, removeN:i=>`${i}件目を取り消す`,
+  compressing:"写真を圧縮しています…", imgFail:"ファイルを読み込めませんでした。" });
+Object.assign(T.en, {
+  examLead:n=>`Share past exams or materials from ${n}’s courses. You can add up to 5 photos, PDF, Word, PowerPoint or Excel files. Only signed-in users can see them.`,
+  photos:"Files", photosRule:"Required · up to 5", max6:"Up to 5 files.", ePhoto:"Add at least one file.",
+  badFile:"Some files can’t be shared. Choose photos, PDF, Word, PowerPoint or Excel files.",
+  fileTooBig:"Each file must be 8 MB or smaller.", filesTooBig:"Files are too large (8 MB each, 16 MB in total).",
+  view:"View", download:"Download", openNew:"Open in new tab", photo1:"Photo", photosN:n=>`${n} ${n===1?"photo":"photos"}`, removeN:i=>`Remove file ${i}`,
+  compressing:"Compressing photo…", imgFail:"Could not load the files." });
 export const TERMS_VERSION="2026-10-20";
 export { T, LEGAL, PREFS, ENACTED };
