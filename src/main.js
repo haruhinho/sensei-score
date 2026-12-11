@@ -435,7 +435,7 @@ function renderProf(app, pid) {
       <p class="pmeta">${p.dept ? `<a href="#dept.${esc(u.id)}~${encodeURIComponent(p.dept)}" title="${esc(t("deptListOf", dName(p.dept, p.uni)))}">${esc(dName(p.dept, p.uni))}</a>` : esc(t("deptUnset"))}　<a href="#school.${esc(u.id)}" title="${esc(t("schoolEvalOf", uName(u)))}">${esc(uName(u))}</a></p>
       ${s.n ? `<div class="figs"><div><b>${s.again != null ? s.again + "%" : "—"}</b><span>${esc(t("again"))}</span></div><div><b>${s.d.toFixed(1)}</b><span>${esc(t("diff5"))}</span></div></div>` : ""}
       <div class="row" style="margin-top:20px">${S.AUTH === "in" ? `<a class="btn solid ratebtn" href="#rate.${esc(pid)}">${esc(t("rateThis"))}</a>` : `<div class="notice">${esc(t("needLoginRate"))}${loginLink()}</div>`}</div>
-      ${S.ISADMIN ? `<div class="row" style="margin-top:14px">${adminHide("professors", p.id, t("adminHidePage"))}</div>` : ""}
+      ${S.ISADMIN ? `<div class="row" style="margin-top:14px">${p.hidden ? `<span class="mark warn">${esc(t("profHiddenNote"))}</span>${adminHide("professors", p.id, null, true)}` : adminHide("professors", p.id, t("adminHidePage"))}</div>` : ""}
       <a class="rmlink" href="#removal.${esc(pid)}">${esc(t("removalFromProf"))}</a>
     </div>
     <div style="display:flex;flex-direction:column;gap:28px">
@@ -474,7 +474,7 @@ function drawRevs(p, rs) {
       <div class="bd">
         <div class="l1"><span class="course">${esc(cName(r.course))}</span><span class="date">${fmtDate(r.at)}</span></div>
         <div class="at">${r.again != null ? `<span>${esc(t("again"))}<b>${esc(r.again ? t("yes") : t("no"))}</b></span>` : ""}${r.att != null ? `<span>${esc(t("att"))}<b>${esc(r.att ? t("req") : t("opt"))}</b></span>` : ""}${r.grade ? `<span>${esc(t("grade"))}<b>${esc(G[r.grade] || r.grade)}</b></span>` : ""}</div>
-        ${r.text ? trP(r.id, r.text) : ""}${replyHTML(r, replies[r.id], canReply)}
+        ${r.text ? trP(r.id, r.text, "note") : ""}${replyHTML(r, replies[r.id], canReply)}
         <div class="ft"><span>${esc(t("anon"))}</span>${trB(r.id, r.text)}<span class="ftr">${r.mine ? `<span class="mark me">${esc(t("mine"))}</span><button class="del" data-del="${esc(r.id)}">${esc(t("del"))}</button>` : reportBtn("review", r.id)}${S.ISADMIN ? adminHide("reviews", r.id) + adminDel("review", r.id) : ""}</span></div>
       </div>
     </article>`).join("") : `<div class="notice" style="margin-top:16px">${esc(rs.length ? t("noRevCourse") : t("noRev"))}</div>`;
@@ -554,7 +554,8 @@ function drawSum(p, s) {
   const sum = all && !isErr(all) ? all[S.LANG] : null;
   const lines = sum && Array.isArray(sum.lines) ? sum.lines.filter(l => typeof l === "string").slice(0, 5) : null;
   const stale = lines && sum.count !== s.n;
-  const canGen = S.AUTH === "in" && s.n >= 2 && (!lines || stale);
+  // ログインしていれば、何度でも要約を作り直せる（AIの利用回数の上限はサーバー側で見る）
+  const canGen = S.AUTH === "in" && s.n >= 2;
   let body;
   if (lines) body = `<ol>${lines.map(l => `<li>${esc(l)}</li>`).join("")}</ol><div class="meta">${esc(t("sumMeta", sum.count, stale))}</div>`;
   else if (s.n < 2) body = `<div class="meta">${esc(t("sumNeed2"))}</div>`;
@@ -874,7 +875,7 @@ function renderSchool(app, uid) {
         <div><span class="sq ${cls(rowAvg(r))}">${rowAvg(r).toFixed(1)}</span></div>
         <div class="bd">
           <div class="cats">${SCATS.map(c => `<span><small>${esc(scatL(c))}</small><b>${r.s[c[0]]}</b></span>`).join("")}</div>
-          ${r.text ? trP(r.id, r.text, "small sub") : ""}
+          ${r.text ? trP(r.id, r.text, "note") : ""}
           <div class="small sub ft" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span>${fmtDate(r.at)}</span>${r.text ? trB(r.id, r.text) : ""}<span class="ftr">${r.mine ? `<span class="mark me">${esc(t("mine"))}</span><button class="del" data-sdel="${esc(r.id)}">${esc(t("del"))}</button>` : reportBtn("school", r.id)}${S.ISADMIN ? adminHide("school_ratings", r.id) + adminDel("school", r.id) : ""}</span></div>
         </div>
       </article>`).join("")}</div>
@@ -968,7 +969,7 @@ function drawExams(p, list) {
     <article class="ex">
       <div><div class="t">${esc(examTitle(x))}</div><div class="m"><span>${esc(cName(x.course))}</span><span>${esc(examSummary(x))}</span><span>${esc(t("sharedOn", fmtDate(x.created_at)))}</span></div></div>
       <div class="exbtns"><button class="lnkbtn" data-open="${i}">${esc(t("view"))}</button><button class="lnkbtn" data-dl="${i}">${esc(t("download"))}</button></div>
-      ${x.memo ? trP(x.id, x.memo) : ""}
+      ${x.memo ? trP(x.id, x.memo, "note") : ""}
       <div class="ft"><span>${esc(t("anon"))}</span>${x.memo ? trB(x.id, x.memo) : ""}<span class="ftr">${x.is_mine ? `<span class="mark me">${esc(t("myShare"))}</span><button class="del" data-edel="${i}">${esc(t("del"))}</button>` : reportBtn("exam", x.id)}${S.ISADMIN ? adminHide("exams", x.id) + adminDel("exam", x.id) : ""}</span></div>
     </article>`).join("") : `<div class="notice" style="margin-top:16px">${esc(t("noExam"))}</div>`}`;
   el.querySelectorAll("[data-open]").forEach(b => (b.onclick = () => openExam(list[+b.dataset.open])));
@@ -1985,7 +1986,7 @@ function renderAdmin(app) {
   <section>${admHead("reports", t("adminReports"), RP)}
     ${tabOf("reports") === "done"
       ? (d.log.length ? d.log.map(l => `<article class="adm">
-      <div class="l1"><span class="mark ${l.action === "kept" || l.action === "restored" ? "ok" : "warn"}">${esc(AC[l.action] || l.action)}</span><b>${esc(K[l.kind] || t("adminProfPage"))}</b><span>${esc(l.title || "—")}</span><span class="sub small">${fmtDate(l.created_at)}${l.n_reports ? `・${esc(t("nReports", l.n_reports))}` : ""}</span></div>
+      <div class="l1"><span class="mark ${l.action === "kept" || l.action === "restored" ? "ok" : "warn"}">${esc(AC[l.action] || l.action)}</span><b>${esc(K[l.kind] || t("adminProfPage"))}</b>${l.kind === "prof" ? `<a href="#p.${esc(l.target_id)}">${esc(l.title || "—")}</a>` : `<span>${esc(l.title || "—")}</span>`}<span class="sub small">${fmtDate(l.created_at)}${l.n_reports ? `・${esc(t("nReports", l.n_reports))}` : ""}</span></div>
       ${l.body ? `<p class="quote">${esc(l.body)}</p>` : ""}
       ${l.reasons ? `<div class="small sub">${esc(l.reasons)}</div>` : ""}
       ${latest.has(l.id) && TB_OF[l.kind] ? `<div class="row">${adminHide(TB_OF[l.kind], l.target_id, null, true)}</div>` : ""}
@@ -2390,6 +2391,8 @@ async function applySession(session) {
     setMe(session.user);
     S.AUTH = "in";
     const [{ data: adm }, { data: cons }] = await Promise.all([sb.rpc("is_admin"), sb.from("consents").select("terms_version").eq("user_id", S.MYID).maybeSingle()]);
+    // 管理者とわかる前に「見つからない」と覚えた先生のページは、読み直す（非表示の先生を開けるように）
+    if (!!adm !== S.ISADMIN) invalidate("prof");
     S.ISADMIN = !!adm;
     S.CONSENTED = !!cons;
     if (!cons) {

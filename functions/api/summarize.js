@@ -10,9 +10,11 @@ export const onRequestPost = handler(async ({ request, env }) => {
   if (!p.length) return fail("not_found", 404);
   const rs = await db(env, `reviews?professor_id=eq.${b.professorId}&status=eq.published&select=course,quality,difficulty,would_take_again,attendance_required,body&order=created_at.desc&limit=60`);
   if (rs.length < 2) return fail("not_enough_reviews");
-  const old = await db(env, `summaries?professor_id=eq.${b.professorId}&lang=eq.${lang}&select=review_count`);
   const total = (await db(env, `professor_stats?id=eq.${b.professorId}&select=n`))[0]?.n ?? rs.length;
-  if (old.length && old[0].review_count === total) return json({ ok: true, unchanged: true });
+  // レビューが増えていなくても、押されたら作り直す（言い回しを変えて読み直せるように）。
+  // ただし連打でAIの利用が膨らまないよう、同じ先生・同じ言語は30秒に1回まで
+  const old = await db(env, `summaries?professor_id=eq.${b.professorId}&lang=eq.${lang}&select=updated_at`);
+  if (old.length && Date.now() - new Date(old[0].updated_at).getTime() < 30_000) return json({ ok: true, unchanged: true });
   const yn = v => (v == null ? "n/a" : v ? "yes" : "no");
   const revText = rs.map(r => `- [${r.course}] quality ${r.quality}/5, difficulty ${r.difficulty}/5, would take again: ${yn(r.would_take_again)}, attendance mandatory: ${yn(r.attendance_required)}. Comment: ${r.body || "(none)"}`).join("\n");
   const prof = p[0];

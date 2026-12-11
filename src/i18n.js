@@ -21,7 +21,7 @@ ja:{
  translate:"日本語に訳す", original:"原文に戻す", translating:"翻訳しています…", trFail:"翻訳できませんでした。",
  sumTitle:"レビューの要約", sumBy:"AIが作成", sumMeta:(n,st)=>`${n}件のレビューからAIが作成${st?"。その後レビューが追加されています。":""}`,
  sumNeed2:"レビューが2件以上になると、AIが要点を3行にまとめます。", prep:"準備中…", sumLogin:"ログインすると、AIによる要約を作成できます。",
- sumWill:n=>`${n}件のレビューを3行にまとめます。`, sumRegen:"最新のレビューで作り直す", sumGen:"要約を作成する",
+ sumWill:n=>`${n}件のレビューを3行にまとめます。`, sumRegen:"もう一度要約する", sumGen:"要約を作成する",
  sumMaking:"作成しています…（数十秒かかることがあります）",
  aiNotGranted:"AIの利用が許可されませんでした。", aiDisabled:"このアカウントではAIを利用できません。", aiLimited:"利用回数の上限に達しました。しばらくしてからお試しください。", sumFail:"要約を作成できませんでした。もう一度お試しください。",
  rateTitle:n=>`${n} 先生の評価`, rateLead:"投稿は匿名で掲載されます。授業の進め方や評価方法など、後輩の参考になることを具体的に書いてください。日本語でも英語でも投稿できます。",
@@ -88,7 +88,7 @@ en:{
  translate:"Translate to English", original:"Show original", translating:"Translating…", trFail:"Could not translate.",
  sumTitle:"Review summary", sumBy:"Written by AI", sumMeta:(n,st)=>`Summarized by AI from ${n} reviews${st?". New reviews have been added since.":"."}`,
  sumNeed2:"Once there are 2 or more reviews, AI can summarize them in 3 lines.", prep:"Loading…", sumLogin:"Sign in to create an AI summary.",
- sumWill:n=>`Summarize ${n} reviews in 3 lines.`, sumRegen:"Update with latest reviews", sumGen:"Create summary",
+ sumWill:n=>`Summarize ${n} reviews in 3 lines.`, sumRegen:"Summarize again", sumGen:"Create summary",
  sumMaking:"Writing the summary… (this can take up to a minute)",
  aiNotGranted:"AI use was not allowed.", aiDisabled:"AI is not available for this account.", aiLimited:"Usage limit reached. Please try again later.", sumFail:"Could not create a summary. Please try again.",
  rateTitle:n=>`Rate ${n}`, rateLead:"Reviews are posted anonymously. Be specific about how the course is taught and graded so other students can decide. You can write in English or Japanese.",
@@ -625,5 +625,7 @@ Object.assign(T.ja, { acHidden:"非表示にした", acDeleted:"削除した", a
 Object.assign(T.en, { acHidden:"Hidden", acDeleted:"Deleted", acKept:"No problem", acRestored:"Restored", clearGone:"Clear", dismissRep:"No problem", cfDismissBody:"The post stays published and the reports move to Done.", dismissed:"Moved to Done" });
 Object.assign(T.ja, { rpOtherQ:"どのような問題か書いてください", eRpOther:"「その他」の内容を書いてください。", eKindNoteQ:"どのような資料か書いてください（30字まで）", eKindNote:"「その他」の資料の内容を書いてください。" });
 Object.assign(T.en, { rpOtherQ:"Describe the problem", eRpOther:"Describe the \"Other\" problem.", eKindNoteQ:"What kind of material is it? (up to 30 characters)", eKindNote:"Describe the \"Other\" material." });
+Object.assign(T.ja, { profHiddenNote:"このページは非表示です（管理者だけが見られます）" });
+Object.assign(T.en, { profHiddenNote:"This page is hidden (visible to admins only)" });
 export const TERMS_VERSION="2026-10-20";
 export { T, LEGAL, PREFS, ENACTED };

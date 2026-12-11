@@ -103,7 +103,16 @@ export const rowToSchool = r => ({ id: r.id, uni: r.university_id, s: Object.fro
 export const L = {
   unis: () => all(() => sb.from("universities").select("id,name,name_en,kana,pref").eq("status", "active").order("name").order("id")).then(rs => rs.map(rowToUni)),
   profs: uid => all(() => sb.from("professor_stats").select("*").eq("university_id", uid).order("name").order("id")).then(rs => rs.map(rowToProf)),
-  prof: pid => sb.from("professor_stats").select("*").eq("id", pid).maybeSingle().then(({ data, error }) => { if (error) throw error; return data ? rowToProf(data) : null; }),
+  // 非表示の先生は集計の一覧に出ないので、管理者だけは先生の表から直接読んで開けるようにする
+  prof: async pid => {
+    const { data, error } = await sb.from("professor_stats").select("*").eq("id", pid).maybeSingle();
+    if (error) throw error;
+    if (data) return rowToProf(data);
+    if (!S.ISADMIN) return null;
+    const r = await sb.from("professors").select("id,university_id,name,name_en,kana,dept,dept_en,status").eq("id", pid).maybeSingle();
+    if (r.error || !r.data) return null;
+    return { ...rowToProf({ ...r.data, n: 0 }), hidden: r.data.status === "hidden" };
+  },
   reviews: pid => all(() => sb.from("reviews_public").select("*").eq("professor_id", pid).order("created_at", { ascending: false })).then(rs => rs.map(rowToRev)),
   replies: pid => sb.from("replies_public").select("*").eq("professor_id", pid).then(({ data, error }) => { if (error) throw error; return Object.fromEntries(data.map(r => [r.review_id, { text: r.body, at: r.created_at, mine: r.is_mine }])); }),
   summary: pid => sb.from("summaries").select("*").eq("professor_id", pid).then(({ data, error }) => { if (error) throw error; return Object.fromEntries(data.map(r => [r.lang, { lines: r.lines, count: r.review_count }])); }),
