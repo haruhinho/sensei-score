@@ -573,5 +573,23 @@ Object.assign(T.en,{
  claimErr:{ free_mail:"Enter an email issued by your university (free email such as Gmail cannot be used).", already_verified:"This page is already verified.", claim_pending:"You already have a request under review.", email_used:"This email has already been used for another verification.", too_soon:"Please wait a moment and try again.", rate_limited:"Too many codes sent. Please try again in about 24 hours.", code_expired:"The code has expired. Please resend it.", too_many_tries:"Too many attempts. Please resend the code.", mail_not_configured:"We can't send verification emails right now. Please try again later.", mail_failed:"We couldn't send the email. Check the address and try again.", invalid_email:"Enter a valid university email address.", not_found:"Request not found. Please request again." },
  codeWrong:n=>`Incorrect code (${n} attempts left).`
 });
+Object.assign(T.ja,{
+ facLead:"本人確認でできること",
+ facPerks:["レビューに先生として返信できる","ご自身の評価をまとめて見られる","削除依頼が優先して確認される"],
+ facHow:"本人確認の流れ",
+ facSteps:["ログインする","大学のメールアドレスに届く確認コードを入力する","運営が確認して承認する"],
+ claimLead:"大学のメールアドレスに確認コードを送ります。",
+ cUniPh:"大学名を入力して候補から選択", cTitlePh:"例：准教授", cProf:"お名前", cProfPh:"名前を入力して候補から選択", eCProf:"お名前を候補から選んでください。",
+ cAgree:"私はこの先生本人であり、申請内容に虚偽はありません"
+});
+Object.assign(T.en,{
+ facLead:"What verification lets you do",
+ facPerks:["Reply to reviews as the professor","See your ratings in one place","Get removal requests reviewed first"],
+ facHow:"How it works",
+ facSteps:["Log in","Enter the code sent to your university email","The site team approves it"],
+ claimLead:"We will send a verification code to your university email.",
+ cUniPh:"Type your university and pick from the list", cTitlePh:"e.g. Associate Professor", cProf:"Your name", cProfPh:"Type your name and pick from the list", eCProf:"Pick your name from the list.",
+ cAgree:"I am this professor and this request is truthful"
+});
 export const TERMS_VERSION="2026-10-20";
 export { T, LEGAL, PREFS, ENACTED };

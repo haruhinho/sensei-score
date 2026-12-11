@@ -1425,9 +1425,15 @@ function renderConsent(app) {
    教員の方へ（本人確認と返信）
    =================================================================== */
 function renderFaculty(app) {
-  const head = `${crumb(["#home", t("top")], [null, t("facTitle")])}<section class="title"><h1>${esc(t("facTitle"))}</h1><p>${esc(t("facLead"))}</p></section>`;
-  const perks = `<ul class="perks">${t("facPerks").map(x => `<li>${esc(x)}</li>`).join("")}</ul><div class="notice"><b>${esc(t("facHow"))}</b><br>${esc(t("facHowText"))}</div>`;
-  if (S.AUTH !== "in") { app.innerHTML = head + perks + `<div class="notice"><b>${esc(t("facGuest"))}</b>${loginLink()}</div>`; return; }
+  const head = `${crumb(["#home", t("top")], [null, t("facTitle")])}<section class="title"><h1>${esc(t("facTitle"))}</h1></section>`;
+  // できること（短く）
+  const perks = `<section class="facbox"><h2>${esc(t("facLead"))}</h2><ul class="perks2">${t("facPerks").map(x => `<li>${esc(x)}</li>`).join("")}</ul></section>`;
+  // ログインしていない人だけ：本人確認の流れと、ログインの入口
+  if (S.AUTH !== "in") {
+    app.innerHTML = head + perks + `<section class="facbox"><h2>${esc(t("facHow"))}</h2><ol class="steps">${t("facSteps").map(x => `<li>${esc(x)}</li>`).join("")}</ol>
+      <div class="row"><a class="btn solid" href="#login">${esc(t("loginBtn"))}</a><a class="btn" href="#signup">${esc(t("signupBtn"))}</a></div></section>`;
+    return;
+  }
   const vps = myVerified(), claims = need("myclaims", L.myClaims);
   if (vps === undefined || claims === undefined) { app.innerHTML = head + LOADING(); return; }
   if (Array.isArray(vps) && vps.length) {
@@ -1454,17 +1460,17 @@ function renderFaculty(app) {
   const f = S.form;
   app.innerHTML = head + perks + `
   ${c && c.status === "rejected" ? `<div class="notice"><b>${esc(t("claimRejected"))}</b></div>` : ""}
-  <section class="title"><h1 style="font-size:24px">${esc(t("claimTitle"))}</h1><p>${esc(t("claimLead"))}</p></section>
+  <section class="facbox"><h2>${esc(t("claimTitle"))}</h2><p class="faclead">${esc(t("claimLead"))}</p>
   <form id="cf" novalidate style="display:flex;flex-direction:column;gap:20px">
     <div class="sheet">
-      <div class="q"><label class="lb" for="c-uni-q">${esc(t("cUni"))}<small>${esc(t("required"))}</small></label><div style="position:relative;min-width:0"><input id="c-uni-q" type="text" autocomplete="off" value="${esc(f.uni ? uName(uniById(f.uni)) : "")}"><ul class="dd" id="c-udd" hidden></ul></div></div>
-      <div class="q"><label class="lb" for="c-prof">${esc(t("cProf"))}<small>${esc(t("required"))}</small></label><div style="position:relative;min-width:0"><input id="c-prof" type="text" autocomplete="off" value="${esc(f.pq)}"><ul class="dd" id="c-dd" hidden></ul></div></div>
-      <div class="q"><label class="lb" for="c-title">${esc(t("cTitle"))}<small>${esc(t("optional"))}</small></label><input id="c-title" type="text" maxlength="40" value="${esc(f.title)}"></div>
-      <div class="q"><label class="lb" for="c-email">${esc(t("cEmail"))}<small>${esc(t("required"))}</small></label><div><input id="c-email" type="email" maxlength="120" autocomplete="email" value="${esc(f.email)}"><div class="small sub">${esc(t("cEmailHint"))}</div></div></div>
+      <div class="q"><label class="lb" for="c-uni-q">${esc(t("cUni"))}<small>${esc(t("required"))}</small></label><div style="position:relative;min-width:0"><input id="c-uni-q" type="text" autocomplete="off" placeholder="${esc(t("cUniPh"))}" value="${esc(f.uni ? uName(uniById(f.uni)) : "")}"><ul class="dd" id="c-udd" hidden></ul></div></div>
+      <div class="q"><label class="lb" for="c-prof">${esc(t("cProf"))}<small>${esc(t("required"))}</small></label><div style="position:relative;min-width:0"><input id="c-prof" type="text" autocomplete="off" placeholder="${esc(t("cProfPh"))}" value="${esc(f.pq)}"><ul class="dd" id="c-dd" hidden></ul></div></div>
+      <div class="q"><label class="lb" for="c-title">${esc(t("cTitle"))}<small>${esc(t("optional"))}</small></label><input id="c-title" type="text" maxlength="40" placeholder="${esc(t("cTitlePh"))}" value="${esc(f.title)}"></div>
+      <div class="q"><label class="lb" for="c-email">${esc(t("cEmail"))}<small>${esc(t("required"))}</small></label><div><input id="c-email" type="email" maxlength="120" autocomplete="email" placeholder="${esc(t("cEmailHint"))}" value="${esc(f.email)}"></div></div>
       <div class="q"><span class="lb">${esc(t("confirm"))}<small>${esc(t("required"))}</small></span><label class="agree"><input type="checkbox" id="c-agree" ${f.agree ? "checked" : ""}>${esc(t("cAgree"))}</label></div>
     </div>
     <div class="row"><button class="btn solid" type="submit" id="c-sub">${esc(t("claimSend"))}</button><span class="msg" id="c-msg"></span></div>
-  </form>`;
+  </form></section>`;
   const ui = $("#c-uni-q"), udd = $("#c-udd"), pi = $("#c-prof"), dd = $("#c-dd");
   const showU = () => {
     const q = norm(ui.value); const hits = q ? allUnis().filter(u => uniMatches(u, q)).slice(0, 8) : [];

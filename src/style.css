@@ -518,3 +518,15 @@ body.ab-locked > :not(.abwall){pointer-events:none;user-select:none}
 .hits a{align-items:baseline}
 .hits .hm{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .hits .hc{flex:none;white-space:nowrap;text-align:right;min-width:7.5em}
+/* 教員の方へ：まとまりごとに区切る */
+.facbox{border-top:2px solid var(--ink);padding-top:14px;margin-top:8px;display:flex;flex-direction:column;gap:12px}
+.facbox h2{font-family:var(--f-serif);font-size:20px;margin:0}
+.facbox .faclead{margin:0}
+.perks2{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.perks2 li{border:1px solid var(--rule);padding:12px 14px;font-weight:700;line-height:1.5}
+.steps{list-style:none;margin:0;padding:0;counter-reset:st;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.steps li{counter-increment:st;display:flex;align-items:center;gap:10px;line-height:1.5}
+.steps li::before{content:counter(st);flex:none;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--paper);display:grid;place-items:center;font-weight:800;font-size:14px}
+/* メールアドレスの入力も、ほかの入力欄と同じ下線だけの形にする */
+.q input[type=email]{width:100%;border:0;border-bottom:1px solid var(--ink);background:transparent;padding:6px 2px;font-size:inherit}
+.q input[type=email]:focus{outline:none;border-bottom-width:2px}
