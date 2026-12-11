@@ -746,13 +746,13 @@ function renderAdd(app, uid) {
   <section class="title"><h1>${esc(t("addProf"))}</h1></section>
   <form id="af" novalidate style="display:flex;flex-direction:column;gap:20px">
     <div class="sheet">
-      <div class="q"><span class="lb">${esc(t("nameEn"))}<small>${esc(t("required"))}</small></span><div style="min-width:0">${pair("a-enf", "a-eng", t("famEn"), t("givEn"), fmtRoman(preEn[0]), fmtRoman(preEn[1]), 30)}<span class="small sub">${esc(t("enFmtHint"))}</span></div></div>
+      <div class="q"><span class="lb">${esc(t("nameEn"))}<small>${esc(t("required"))}</small></span><div style="min-width:0">${pair("a-enf", "a-eng", t("famEn"), t("givEn"), fmtRoman(preEn[0]), fmtRoman(preEn[1]), 30)}</div></div>
       <div class="q"><span class="lb">${esc(t("nameJa"))}<small>${esc(t("optional"))}</small></span>${pair("a-jaf", "a-jag", t("famJa"), t("givJa"), preJa[0], preJa.slice(1).join(" "), 20)}</div>
       <div class="q"><span class="lb">${esc(t("uniKana"))}<small>${esc(t("optional"))}</small></span>${pair("a-kaf", "a-kag", t("famKana"), t("givKana"), "", "", 20)}</div>
       <div class="q"><label class="lb" for="a-dept">${esc(t("dept"))}<small>${esc(t("required"))}</small></label><div style="display:flex;flex-direction:column;gap:8px;min-width:0">
-        <input id="a-dept" type="text" maxlength="40" value="${esc(S.addDept)}" placeholder="${esc(t("facPh"))}" list="a-deptlist" autocomplete="off">
+        <input id="a-dept" type="text" maxlength="40" value="${esc(S.addDept)}" list="a-deptlist" autocomplete="off">
         <datalist id="a-deptlist">${(() => { const l = profsOf(uid); return Array.isArray(l) ? [...new Set(l.map(p => p.dept).filter(Boolean))].sort().map(d => `<option value="${esc(d)}"></option>`).join("") : ""; })()}</datalist>
-        <span class="small sub">${esc(t("deptRuleHint"))}</span></div></div>
+        </div></div>
     </div>
     <div class="row"><button class="btn solid" type="submit" id="a-sub">${esc(t("addBtn"))}</button><a class="btn" href="#u.${esc(uid)}">${esc(t("cancel"))}</a><span class="msg" id="a-msg"></span></div>
   </form>`;
@@ -798,8 +798,8 @@ function renderAddUni(app) {
   <section class="title"><h1>${esc(t("addUniTitle"))}</h1></section>
   <form id="uf" novalidate style="display:flex;flex-direction:column;gap:20px">
     <div class="sheet">
-      <div class="q"><label class="lb" for="u-ja">${esc(t("uniJa"))}<small>${esc(t("required"))}</small></label><div style="display:flex;flex-direction:column;gap:8px;min-width:0"><input id="u-ja" type="text" maxlength="60" value="${esc(preJa)}" placeholder="${esc(t("uniJaPh"))}"><span class="small sub">${esc(t("uniJaHint"))}</span></div></div>
-      <div class="q"><label class="lb" for="u-en">${esc(t("uniEn"))}<small>${esc(t("required"))}</small></label><div style="display:flex;flex-direction:column;gap:8px;min-width:0"><input id="u-en" type="text" maxlength="100" value="${esc(fmtUniEn(preEn))}" placeholder="${esc(t("uniEnPh"))}" autocapitalize="words"><span class="small sub">${esc(t("uniEnHint"))}</span></div></div>
+      <div class="q"><label class="lb" for="u-ja">${esc(t("uniJa"))}<small>${esc(t("required"))}</small></label><div style="display:flex;flex-direction:column;gap:8px;min-width:0"><input id="u-ja" type="text" maxlength="60" value="${esc(preJa)}"></div></div>
+      <div class="q"><label class="lb" for="u-en">${esc(t("uniEn"))}<small>${esc(t("required"))}</small></label><div style="display:flex;flex-direction:column;gap:8px;min-width:0"><input id="u-en" type="text" maxlength="100" value="${esc(fmtUniEn(preEn))}" autocapitalize="words"></div></div>
       <div class="q"><label class="lb" for="u-kana">${esc(t("uniKana"))}<small>${esc(t("optional"))}</small></label><input id="u-kana" type="text" maxlength="60"></div>
       <div class="q"><label class="lb" for="u-pref">${esc(t("pref"))}<small>${esc(t("required"))}</small></label><select id="u-pref" class="selbox"><option value="">—</option>${PREFS.map(([j, e]) => `<option value="${j}">${esc(S.LANG === "en" ? e : j)}</option>`).join("")}</select></div>
     </div>
@@ -1151,7 +1151,7 @@ function renderRemoval(app, pid) {
     <div class="sheet">
       <div class="q"><label class="lb" for="r-name">${esc(t("rName"))}<small>${esc(t("required"))}</small></label><input id="r-name" type="text" maxlength="60" value="${esc(f.name)}"></div>
       <div class="q"><label class="lb" for="r-uni">${esc(t("rUni"))}<small>${esc(t("required"))}</small></label><input id="r-uni" type="text" maxlength="80" value="${esc(f.uni)}"></div>
-      <div class="q"><label class="lb" for="r-target">${esc(t("rTarget"))}<small>${esc(t("required"))}</small></label><div><input id="r-target" type="text" maxlength="200" value="${esc(f.target)}"><div class="small sub">${esc(t("rTargetHint"))}</div></div></div>
+      <div class="q"><label class="lb" for="r-target">${esc(t("rTarget"))}<small>${esc(t("required"))}</small></label><div><input id="r-target" type="text" maxlength="200" value="${esc(f.target)}"></div></div>
       <div class="q"><span class="lb">${esc(t("rScope"))}<small>${esc(t("required"))}</small></span>${chips("r-scope", Object.keys(SC), f.scope, k => SC[k])}</div>
       <div class="q"><span class="lb">${esc(t("rRole"))}<small>${esc(t("required"))}</small></span>${chips("r-role", Object.keys(RO), f.role, k => RO[k])}</div>
       <div class="q"><label class="lb" for="r-reason">${esc(t("rReason"))}<small>${esc(t("rReasonRule"))}</small></label><textarea id="r-reason" class="ruled" maxlength="1000">${esc(f.reason)}</textarea></div>
@@ -1431,7 +1431,7 @@ function renderFaculty(app) {
   // ログインしていない人だけ：本人確認の流れと、ログインの入口
   if (S.AUTH !== "in") {
     app.innerHTML = head + perks + `<section class="facbox"><h2>${esc(t("facHow"))}</h2><ol class="steps">${t("facSteps").map(x => `<li>${esc(x)}</li>`).join("")}</ol>
-      <div class="row"><a class="btn solid" href="#login">${esc(t("loginBtn"))}</a><a class="btn" href="#signup">${esc(t("signupBtn"))}</a></div></section>`;
+      <div class="row"><a class="btn" href="#login">${esc(t("loginBtn"))}</a><a class="btn solid" href="#signup">${esc(t("signupBtn"))}</a></div></section>`;
     return;
   }
   const vps = myVerified(), claims = need("myclaims", L.myClaims);
@@ -1463,10 +1463,10 @@ function renderFaculty(app) {
   <section class="facbox"><h2>${esc(t("claimTitle"))}</h2><p class="faclead">${esc(t("claimLead"))}</p>
   <form id="cf" novalidate style="display:flex;flex-direction:column;gap:20px">
     <div class="sheet">
-      <div class="q"><label class="lb" for="c-uni-q">${esc(t("cUni"))}<small>${esc(t("required"))}</small></label><div style="position:relative;min-width:0"><input id="c-uni-q" type="text" autocomplete="off" placeholder="${esc(t("cUniPh"))}" value="${esc(f.uni ? uName(uniById(f.uni)) : "")}"><ul class="dd" id="c-udd" hidden></ul></div></div>
-      <div class="q"><label class="lb" for="c-prof">${esc(t("cProf"))}<small>${esc(t("required"))}</small></label><div style="position:relative;min-width:0"><input id="c-prof" type="text" autocomplete="off" placeholder="${esc(t("cProfPh"))}" value="${esc(f.pq)}"><ul class="dd" id="c-dd" hidden></ul></div></div>
-      <div class="q"><label class="lb" for="c-title">${esc(t("cTitle"))}<small>${esc(t("optional"))}</small></label><input id="c-title" type="text" maxlength="40" placeholder="${esc(t("cTitlePh"))}" value="${esc(f.title)}"></div>
-      <div class="q"><label class="lb" for="c-email">${esc(t("cEmail"))}<small>${esc(t("required"))}</small></label><div><input id="c-email" type="email" maxlength="120" autocomplete="email" placeholder="${esc(t("cEmailHint"))}" value="${esc(f.email)}"></div></div>
+      <div class="q"><label class="lb" for="c-uni-q">${esc(t("cUni"))}<small>${esc(t("required"))}</small></label><div style="position:relative;min-width:0"><input id="c-uni-q" type="text" autocomplete="off" value="${esc(f.uni ? uName(uniById(f.uni)) : "")}"><ul class="dd" id="c-udd" hidden></ul></div></div>
+      <div class="q"><label class="lb" for="c-prof">${esc(t("cProf"))}<small>${esc(t("required"))}</small></label><div style="position:relative;min-width:0"><input id="c-prof" type="text" autocomplete="off" value="${esc(f.pq)}"><ul class="dd" id="c-dd" hidden></ul></div></div>
+      <div class="q"><label class="lb" for="c-title">${esc(t("cTitle"))}<small>${esc(t("optional"))}</small></label><input id="c-title" type="text" maxlength="40" value="${esc(f.title)}"></div>
+      <div class="q"><label class="lb" for="c-email">${esc(t("cEmail"))}<small>${esc(t("required"))}</small></label><div><input id="c-email" type="email" maxlength="120" autocomplete="email" value="${esc(f.email)}"></div></div>
       <div class="q"><span class="lb">${esc(t("confirm"))}<small>${esc(t("required"))}</small></span><label class="agree"><input type="checkbox" id="c-agree" ${f.agree ? "checked" : ""}>${esc(t("cAgree"))}</label></div>
     </div>
     <div class="row"><button class="btn solid" type="submit" id="c-sub">${esc(t("claimSend"))}</button><span class="msg" id="c-msg"></span></div>
