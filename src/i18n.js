@@ -148,9 +148,9 @@ Object.assign(T.ja,{
  guide:[
   ["書いてほしいこと",["授業の進め方、課題の量、試験やレポートの形式、成績のつけ方など、授業に関する具体的な情報","良かった点と、受講前に知っておくべき注意点の両方","自分が実際に受講した授業についての、自分の経験"]],
   ["書いてはいけないこと",["人格攻撃、侮辱、罵倒","先生や他の人の容姿、年齢、性別、私生活に関すること","差別的な表現","メールアドレス、電話番号、住所、SNSアカウント、他の学生の実名などの個人情報","ハラスメントや不正を事実として断定する書き込み（大学の相談窓口にご相談ください）","受講していない授業の評価、同じ先生・同じ大学への複数回の投稿、先生ご本人による投稿"]],
-  ["過去問・資料の共有",["氏名や学籍番号が写っていないものに限ります","大学や先生が配布・公開を禁止しているものは共有できません","共有された過去問・資料は、ログインした人だけが見られます"]],
+  ["過去問・資料の共有",["写真・PDF・Word・PowerPoint・Excel のファイルを、1回に5件まで共有できます","氏名や学籍番号が写っていない・書かれていないものに限ります","大学や先生が配布・公開を禁止しているものは共有できません","共有された過去問・資料は、ログインした人だけが見られます"]],
   ["チェックと削除",["投稿は掲載前にAIが確認し、問題がある場合は書き直しをお願いします","掲載後も、通報を受けたものは運営が確認し、ガイドラインに反すると判断したものは非表示にします","通報や削除依頼をした人の情報は、投稿者には伝わりません"]],
-  ["先生・大学関係者の方へ",["ご自身に関するレビューや過去問・資料に問題がある場合は、「削除依頼」のページからご連絡ください","運営が内容を確認し、ガイドラインに反するものは削除します。正当な批判を含むレビューは、削除依頼があっても掲載を続ける場合があります"]]
+  ["先生・大学関係者の方へ",["ご自身に関するレビューや過去問・資料に問題がある場合は、「削除依頼」のページ（ログインが必要です）からご連絡ください","運営が内容を確認し、ガイドラインに反するものは削除します。正当な批判を含むレビューは、削除依頼があっても掲載を続ける場合があります"]]
  ],
  removalTitle:"削除依頼", removalLead:"ガイドラインに反するレビュー・過去問・資料や、誤って登録された先生を見つけたときにご利用ください（教員ご本人、大学関係者、利用者のどなたでも送れます）。ご自分で書いたレビューやご自分で追加した先生は、マイページからすぐに削除できます。運営が確認したうえで、ご連絡先に結果をお知らせします。",
  rName:"お名前", rUni:"大学名", rRole:"ご関係", roles:{self:"本人（教員）",staff:"大学の職員",other:"利用者・その他"},
@@ -178,7 +178,7 @@ Object.assign(T.en,{
  guide:[
   ["Please write about",["Concrete information about the course: how it is taught, workload, exam and assignment formats, grading","Both the strengths and what students should know before enrolling","Your own experience in a course you actually took"]],
   ["Do not post",["Personal attacks, insults or abuse","Anything about a person's appearance, age, gender or private life","Discriminatory language","Personal information such as email addresses, phone numbers, addresses, social media accounts or other students' real names","Claims of harassment or misconduct stated as fact (please contact your university's support office)","Reviews of courses you did not take, multiple reviews of the same professor or university, or reviews by the professor themselves"]],
-  ["Sharing past exams",["Only share material that shows no names or student IDs","Do not share anything the university or professor prohibits from being distributed","Shared past exams are visible only to signed-in users"]],
+  ["Sharing past exams",["You can share up to 5 photos, PDF, Word, PowerPoint or Excel files at a time","Only share material that shows no names or student IDs","Do not share anything the university or professor prohibits from being distributed","Shared past exams are visible only to signed-in users"]],
   ["Checks and removal",["AI checks every post before it appears and asks you to rewrite problem wording","Reported posts are reviewed by the site team and hidden if they break these guidelines","People who report or request removal are never revealed to the author"]],
   ["For professors and university staff",["If a review or past exam about you is a problem, please use the “Removal requests” page","The site team reviews each request and removes content that breaks these guidelines. Reviews containing fair criticism may stay up even after a request"]]
  ],
@@ -196,23 +196,25 @@ Object.assign(T.en,{
  hide:"Hide", unhide:"Unhide", nReports:n=>`${n} ${n===1?"report":"reports"}`, noReports:"No reports.", noRemovals:"No removal requests.", noHidden:"Nothing hidden.",
  hiddenDone:"Hidden", unhiddenDone:"Unhidden", targetGone:"(not found)", kindReview:"Professor review", kindSchool:"University rating", kindExam:"Past exam"
 });
-const ENACTED={ja:"2026年10月20日 制定",en:"Established October 20, 2026"};
+const ENACTED={ja:"2026年10月20日 制定・2026年12月11日 改定",en:"Established October 20, 2026; revised December 11, 2026"};
 const LEGAL={
 ja:{
  help:{title:"ヘルプ",lead:"よくある質問をまとめています。解決しない場合は、お問い合わせのページにある連絡先までご連絡ください。",secs:[
   ["レビューは匿名で掲載されますか？",["はい。投稿したアカウントの名前やメールアドレスは、他の利用者や先生には表示されません。ただし、法令に基づいて開示を求められた場合は、この限りではありません（プライバシーポリシーをご覧ください）。"]],
+  ["ログインの方法を教えてください。",["Googleアカウント、またはメールアドレスとパスワードでログインできます。画面右上の「ログイン」または「新規登録」から始めてください。","Googleで続ける場合は、使うGoogleアカウントを一覧から選べます。","パスワードを忘れた場合は、ログイン画面の「パスワードを忘れた方」から再設定できます。"]],
   ["誰がレビューを書けますか？",["ログインした方が書けます。ログインしていない方は、閲覧のみできます。","先生のレビューは、実際に受講した授業について、1人の先生につき1件までです。","大学の評価は、1つの大学につき1人1件までです。","書き直したい場合は、マイページから削除してから、もう一度投稿してください。"]],
   ["探している先生が見つかりません。",["名前の一部、ひらがな、ローマ字でも検索できます。","それでも見つからない場合は、ログインしたうえで、検索結果の下にある「先生を追加する」から、ご自身で追加できます。大学が見つからない場合も、「大学を追加する」から追加できます。","ご自身で追加するのが難しい場合は、お問い合わせ先から掲載をご依頼ください。運営が確認したうえで追加します。"]],
-  ["自分のレビューを消したいです。",["ログインした状態で、画面右上のご自身の名前を押してマイページを開き、消したいレビューの「削除」を押してください。","大学の評価や、共有した過去問・資料も、マイページから同じように削除できます。"]],
+  ["自分のレビューを消したいです。",["ログインした状態で、画面右上のご自身の名前（またはメールアドレス）を押してマイページを開き、消したいレビューの「削除」を押してください。","大学の評価や、共有した過去問・資料、追加した先生・大学も、マイページから同じように削除できます。追加した先生・大学が20件を超える場合は、最新の5件と、名前で探す欄が表示されます。"]],
   ["不適切なレビューや過去問・資料を見つけました。",["それぞれの「通報」から理由を選んで送ってください。運営が確認し、評価ガイドラインに反するものは非表示または削除します。"]],
-  ["過去問を共有したいです。",["先生のページの「過去問・資料」から共有できます。氏名や学籍番号が写っていないこと、大学や先生が配布・公開を禁止していないことを必ず確認してください。詳しくは著作権ポリシーをご覧ください。"]],
+  ["「通報」と「削除依頼」は何が違いますか？",["「通報」は、気になった投稿1件に、理由を選ぶだけで知らせる手軽な方法です。","「削除依頼」は、先生のページ全体や複数の投稿、著作権の侵害などについて、お名前と理由を添えて正式に削除を求める手続きです。運営が確認し、結果をアカウントのメールアドレスにお知らせします。","削除依頼を送るには、ログインが必要です。"]],
+  ["過去問を共有したいです。",["ログインしたうえで、先生のページの「過去問・資料」から共有できます。","写真・PDF・Word・PowerPoint・Excel のファイルを、1回に5件まで共有できます（1件8MB・合計16MBまで）。写真は送る前に自動で縮小します。","共有されたものは、ログインした人だけが「表示する」で見たり、「ダウンロード」で保存したりできます。","氏名や学籍番号が写っていない・書かれていないこと、大学や先生が配布・公開を禁止していないことを必ず確認してください。詳しくは著作権ポリシーをご覧ください。"]],
   ["AIは何をしていますか？",["投稿内容が評価ガイドラインに反していないかの確認、レビューの要約、翻訳に使っています。AIの判断は完全ではないため、最終的な判断は運営が行います。"]],
   ["英語で使えますか？",["画面右上の言語の切り替えで、日本語と英語を選べます。レビューはどちらの言語でも投稿できます。"]],
-  ["教員です。返信や削除の依頼をしたいです。",["「教員の方へ」のページから本人確認を行うと、ご自身へのレビューに返信できます。削除のご依頼は「削除依頼」から受け付けています。"]]
+  ["教員です。返信や削除の依頼をしたいです。",["「教員の方へ」のページから本人確認を行うと、ご自身へのレビューに返信できます。削除のご依頼は、ログインしたうえで「削除依頼」から受け付けています。"]]
  ]},
  terms:{title:"利用規約",lead:"この利用規約（以下「本規約」）は、本サービスの運営者（以下「運営者」）が提供するウェブサービス「Sensei 評価」（以下「本サービス」）の利用条件を定めるものです。本サービスを利用するすべての方は、本規約に同意したものとみなします。",secs:[
   ["第1条（適用）",["本規約は、利用者と運営者との間の本サービスの利用に関わる一切の関係に適用されます。","評価ガイドライン、プライバシーポリシー、著作権ポリシーその他運営者が本サービス上で定めるルールは、本規約の一部を構成します。"]],
-  ["第2条（定義）",["「利用者」とは、本サービスを閲覧または利用するすべての方をいいます。","「登録利用者」とは、本サービスにログインして利用する方をいいます。","「投稿」とは、登録利用者が本サービスに送信するレビュー、評価、コメント、写真その他の情報をいいます。","「教員利用者」とは、運営者が定める本人確認を完了した大学等の教員をいいます。"]],
+  ["第2条（定義）",["「利用者」とは、本サービスを閲覧または利用するすべての方をいいます。","「登録利用者」とは、本サービスにログインして利用する方をいいます。","「投稿」とは、登録利用者が本サービスに送信するレビュー、評価、コメント、共有された写真・ファイルその他の情報をいいます。","「教員利用者」とは、運営者が定める本人確認を完了した大学等の教員をいいます。"]],
   ["第3条（アカウント）",["登録利用者は、自己の責任においてアカウントを管理するものとし、第三者に利用させてはなりません。","1人の方が複数のアカウントを使って投稿することはできません。","未成年の方は、親権者等の法定代理人の同意を得たうえで本サービスを利用してください。","登録利用者は、いつでもアカウントを削除して退会できます。退会後も、投稿は匿名のまま掲載を続けることがあります。投稿の削除を希望する場合は、退会前にご自身で削除してください。"]],
   ["第4条（投稿のルール）",["登録利用者は、評価ガイドラインに従って投稿するものとします。","投稿は、自ら受講した授業について、自らの経験に基づいて行うものとします。先生のレビューは1人の先生につき1件、大学の評価は1つの大学につき1件までとします。","投稿の内容について、登録利用者は自ら責任を負うものとします。"]],
   ["第5条（禁止事項）",["他人の名誉、信用、プライバシー、肖像権、著作権その他の権利または利益を侵害する行為","人格攻撃、侮辱、差別的な表現、脅迫その他他人を不快にさせる行為","個人情報（氏名、連絡先、学籍番号等）を投稿する行為","虚偽の内容を投稿する行為、他人になりすます行為、受講していない授業について投稿する行為","教員本人またはその関係者が自らの評価を操作する目的で投稿する行為","大学または教員が配布・公開を禁止している資料を共有する行為","本サービスの運営を妨げる行為、不正アクセス、自動化された手段による大量の取得または投稿","広告、宣伝、勧誘その他営利を目的とする投稿（運営者が認めたものを除きます）","法令または公序良俗に反する行為、犯罪行為に関連する行為","その他運営者が不適切と判断する行為"]],
@@ -230,7 +232,7 @@ ja:{
  ]},
  privacy:{title:"プライバシーポリシー",lead:"「Sensei 評価」の運営者（以下「運営者」）は、「Sensei 評価」（以下「本サービス」）における個人情報を、個人情報の保護に関する法律（以下「個人情報保護法」）その他の法令に従い、以下のとおり取り扱います。",secs:[
   ["1. 事業者の情報",["運営者の氏名または名称、住所、代表者の氏名は、お問い合わせのページにある連絡先までご請求いただければ、遅滞なくお知らせします。"]],
-  ["2. 取得する情報",["アカウント情報：ログインに使用するアカウントの識別子、表示名","投稿情報：レビュー、評価、コメント、共有された写真","教員の情報：氏名、ふりがな、英語表記、所属大学、学部（各大学が公開している教員紹介ページ等の公開情報、または利用者による登録から取得します）","教員の本人確認情報：氏名、所属大学、職名、大学のメールアドレス","削除依頼・お問い合わせの情報：氏名、所属、連絡先、申請内容","通報の情報：通報の対象と理由","利用状況の情報：IPアドレス、ブラウザの種類、閲覧したページ、Cookie等の識別子、表示言語などの設定","保存期間：アカウントの情報は、退会後、不正利用への対応に必要な期間（最長【1年】）を経て削除します。"]],
+  ["2. 取得する情報",["アカウント情報：ログインに使用するアカウントの識別子、メールアドレス、表示名（Googleアカウントでログインした場合は、Googleから提供されるメールアドレスと名前）","投稿情報：レビュー、評価、コメント、共有された写真・ファイル（PDF、Word、PowerPoint、Excel）とそのファイル名","教員の情報：氏名、ふりがな、英語表記、所属大学、学部（各大学が公開している教員紹介ページ等の公開情報、または利用者による登録から取得します）","教員の本人確認情報：氏名、所属大学、職名、大学のメールアドレス","削除依頼・お問い合わせの情報：氏名、立場、大学名、アカウントのメールアドレス、申請内容","通報の情報：通報の対象と理由","利用状況の情報：IPアドレス、ブラウザの種類、閲覧したページ、Cookie等の識別子、表示言語などの設定","保存期間：アカウントの情報は、退会後、不正利用への対応に必要な期間（最長【1年】）を経て削除します。"]],
   ["3. 利用目的",["本サービスの提供、本人確認、ログイン状態の管理","教員ごとのページを作成し、学生による授業・教員の評価を掲載すること","投稿の確認、不正利用や本規約違反への対応","削除依頼、通報、お問い合わせへの対応","本サービスの改善、利用状況の分析","広告の配信および効果の測定","法令に基づく対応"]],
   ["4. 投稿者の匿名性",["レビュー等の投稿は匿名で掲載し、投稿したアカウントの情報を他の利用者や教員に公開することはありません。","ただし、裁判所の命令や情報流通プラットフォーム対処法に基づく発信者情報開示請求など、法令に基づく場合は、必要な範囲で開示することがあります。"]],
   ["5. 第三者への提供",["運営者は、次の場合を除き、本人の同意なく個人データを第三者に提供しません。","・法令に基づく場合","・人の生命、身体または財産の保護のために必要があり、本人の同意を得ることが困難な場合","・その他、個人情報保護法で認められる場合"]],
@@ -254,7 +256,7 @@ ja:{
  copyright:{title:"著作権ポリシー",lead:"運営者は、著作権その他の知的財産権を尊重し、権利者からの申出に適切に対応します。",secs:[
   ["投稿の著作権",["レビュー等の投稿の著作権は、投稿した利用者に帰属します（利用規約第6条）。"]],
   ["過去問・資料の共有について",["試験問題、講義資料、スライド等は、通常、作成した教員や大学の著作物です。","共有できるのは、大学や教員が配布・公開を禁止していないものに限ります。権利者の許諾なく共有することは、著作権の侵害にあたる場合があります。","氏名、学籍番号その他個人を特定できる情報が写っているものは共有できません。"]],
-  ["権利者からの削除の申出",["ご自身の著作権が侵害されていると考える方は、「削除依頼」のページ、またはお問い合わせのページにある連絡先まで、次の事項をお知らせください。","・申出者の氏名（名称）と連絡先","・対象となる情報（ページ、投稿日、授業名など）","・侵害されている権利の内容と、侵害と考える理由","・申出の内容が真実であることの表明"]],
+  ["権利者からの削除の申出",["ご自身の著作権が侵害されていると考える方は、「削除依頼」のページ（ログインが必要です）、またはお問い合わせのページにある連絡先まで、次の事項をお知らせください。","・申出者の氏名（名称）と連絡先","・対象となる情報（ページ、投稿日、授業名など）","・侵害されている権利の内容と、侵害と考える理由","・申出の内容が真実であることの表明"]],
   ["運営者の対応",["申出を受けた場合、運営者は内容を確認し、情報流通プラットフォーム対処法その他の法令に従って対応します。","必要に応じて、投稿した利用者に削除に同意するかを照会します。照会から7日を経過しても反論がない場合などは、投稿を削除することがあります。","権利侵害を繰り返す利用者のアカウントは停止します。","虚偽の申出によって他人に損害を与えた場合、申出者が責任を負うことがあります。"]]
  ]},
  about:{title:"運営者情報",lead:"",secs:[
@@ -266,25 +268,27 @@ ja:{
  ]},
  contact:{title:"お問い合わせ",lead:"本サービスに関するご質問、ご意見、個人情報の開示等の請求は、下記までご連絡ください。",secs:[
   ["連絡先",["senseiscorre@gmail.com","返信までに数日かかる場合があります。"]],
-  ["内容によって窓口が異なります",["投稿の削除のご依頼：「削除依頼」のページをご利用ください","著作権に関するご連絡：「著作権ポリシー」に記載の事項を添えて、メールにてご連絡ください","不適切なレビュー：各レビューの「通報」をご利用ください","先生の掲載のご依頼：大学名、先生のお名前、学部をメールにてお知らせください"]],
+  ["内容によって窓口が異なります",["投稿の削除のご依頼：「削除依頼」のページをご利用ください（ログインが必要です）","著作権に関するご連絡：「著作権ポリシー」に記載の事項を添えて、メールにてご連絡ください","不適切なレビューや過去問・資料：それぞれの「通報」をご利用ください","先生の掲載のご依頼：大学名、先生のお名前、学部をメールにてお知らせください"]],
   ["ご注意",["投稿者の情報についてのお問い合わせには、法令に基づく場合を除きお答えできません。"]]
  ]}
 },
 en:{
  help:{title:"Help",lead:"Answers to common questions. If you still need help, use the address on the Contact page. The Japanese versions of our policies prevail if there is any difference.",secs:[
   ["Are reviews anonymous?",["Yes. The name or email of the account that posted a review is never shown to other users or professors, except when disclosure is required by law (see the Privacy Policy)."]],
+  ["How do I sign in?",["Sign in with a Google account, or with an email address and password. Start from “Log in” or “Sign up” at the top right.","With Google, you can choose which Google account to use from the list.","If you forget your password, reset it from “Forgot your password?” on the sign-in screen."]],
   ["Who can write reviews?",["Anyone who is signed in. Visitors who are not signed in can read only.","You can post one review per professor, about a course you actually took.","You can post one rating per university.","To rewrite a post, delete it from My page and post again."]],
   ["I can’t find a professor.",["Try part of the name, hiragana or romaji.","If they are still missing, sign in and use “Add a professor” below the search results to add them yourself. Missing universities can be added with “Add a university”.","If you can’t add them yourself, ask us via the contact address. The site team checks every request before adding a professor."]],
-  ["How do I delete my review?",["While signed in, click your name at the top right to open My page, then press “Delete” next to the review.","University ratings and past exams you shared can be deleted from My page in the same way."]],
+  ["How do I delete my review?",["While signed in, click your name at the top right to open My page, then press “Delete” next to the review.","University ratings, past exams you shared, and professors or universities you added can be deleted from My page in the same way. If you added more than 20, the latest 5 are shown with a search box."]],
   ["I found an inappropriate review or past exam.",["Press “Report” on it and choose a reason. The site team reviews reports and hides or deletes content that breaks the guidelines."]],
-  ["Can I share past exams?",["Yes, from the “Past exams” tab on a professor’s page. Make sure no names or student IDs are visible and that the university or professor does not prohibit sharing. See the Copyright Policy."]],
+  ["What is the difference between “Report” and a removal request?",["“Report” is a quick way to flag a single post by choosing a reason.","A removal request is a formal request, with your name and reasons, to remove a whole professor page, several posts or content that infringes copyright. The site team reviews it and sends the result to your account email.","You need to be signed in to send a removal request."]],
+  ["Can I share past exams?",["Yes. While signed in, use the “Past exams” tab on a professor’s page.","You can share up to 5 photos, PDF, Word, PowerPoint or Excel files at a time (8 MB each, 16 MB in total). Photos are resized automatically before sending.","Signed-in users can “View” or “Download” shared files.","Make sure no names or student IDs are visible and that the university or professor does not prohibit sharing. See the Copyright Policy."]],
   ["What does the AI do?",["It checks posts against the guidelines, summarizes reviews and translates them. AI judgments are not perfect, so the site team makes final decisions."]],
   ["Can I use the site in English?",["Yes. Switch languages at the top right. Reviews can be written in English or Japanese."]],
-  ["I am a professor.",["Verify your identity via “For professors” to reply to reviews about you. Removal requests are accepted through the “Removal requests” form."]]
+  ["I am a professor.",["Verify your identity via “For professors” to reply to reviews about you. Removal requests are accepted through the “Removal requests” form after signing in."]]
  ]},
  terms:{title:"Terms of Use",lead:"These Terms of Use (“Terms”) set out the conditions for using “Sensei Score” (the “Service”) provided by its operator (the “Operator”). By using the Service you agree to these Terms. This English text is a translation; the Japanese version prevails.",secs:[
   ["Article 1 (Scope)",["These Terms apply to all matters concerning the use of the Service between users and the Operator.","The Rating Guidelines, Privacy Policy, Copyright Policy and other rules posted on the Service form part of these Terms."]],
-  ["Article 2 (Definitions)",["“User” means anyone who views or uses the Service.","“Registered user” means a user who signs in to the Service.","“Post” means any review, rating, comment, photo or other information a registered user sends to the Service.","“Faculty user” means a university faculty member who has completed the identity verification set by the Operator."]],
+  ["Article 2 (Definitions)",["“User” means anyone who views or uses the Service.","“Registered user” means a user who signs in to the Service.","“Post” means any review, rating, comment, shared photo or file, or other information a registered user sends to the Service.","“Faculty user” means a university faculty member who has completed the identity verification set by the Operator."]],
   ["Article 3 (Accounts)",["Registered users manage their accounts at their own responsibility and must not let others use them.","One person may not post using multiple accounts.","Minors must obtain consent from a parent or legal guardian before using the Service.","Registered users may delete their account at any time. Posts may remain published anonymously after deletion; delete them yourself beforehand if you want them removed."]],
   ["Article 4 (Posting rules)",["Registered users must post in line with the Rating Guidelines.","Posts must be based on your own experience in a course you took, with at most one review per professor and one rating per university.","Registered users are responsible for the content of their posts."]],
   ["Article 5 (Prohibited conduct)",["Infringing anyone’s reputation, credit, privacy, portrait rights, copyright or other rights or interests","Personal attacks, insults, discriminatory language, threats or other conduct that harasses others","Posting personal information (names, contact details, student IDs, etc.)","Posting false content, impersonating others, or reviewing courses you did not take","Posting by professors or people connected to them to manipulate their own ratings","Sharing material that the university or professor prohibits from being distributed","Interfering with the Service, unauthorized access, or bulk collection or posting by automated means","Advertising, promotion or solicitation for commercial purposes, unless approved by the Operator","Conduct that violates laws or public order, or is related to criminal acts","Any other conduct the Operator deems inappropriate"]],
@@ -302,7 +306,7 @@ en:{
  ]},
  privacy:{title:"Privacy Policy",lead:"The operator of “Sensei Score” (the “Operator”) handles personal information in “Sensei Score” (the “Service”) as follows, in accordance with Japan’s Act on the Protection of Personal Information (APPI) and other laws. This English text is a translation; the Japanese version prevails.",secs:[
   ["1. About the Operator",["The Operator’s name, address and representative will be provided without delay on request to the address on the Contact page."]],
-  ["2. Information we collect",["Account information: account identifier and display name used to sign in","Posts: reviews, ratings, comments and shared photos","Professors: name, kana, English name, university and department (obtained from public information such as faculty directories published by universities, or registered by users)","Faculty verification: name, university, job title and university email address","Removal requests and inquiries: name, affiliation, contact details and request content","Reports: the reported item and reason","Usage information: IP address, browser type, pages viewed, cookie identifiers and settings such as language","Retention: account information is deleted after the period needed to deal with misuse following account deletion (up to [1 year])."]],
+  ["2. Information we collect",["Account information: account identifier, email address and display name used to sign in (for Google sign-in, the email address and name provided by Google)","Posts: reviews, ratings, comments, and shared photos and files (PDF, Word, PowerPoint, Excel) with their file names","Professors: name, kana, English name, university and department (obtained from public information such as faculty directories published by universities, or registered by users)","Faculty verification: name, university, job title and university email address","Removal requests and inquiries: name, role, university, account email address and request content","Reports: the reported item and reason","Usage information: IP address, browser type, pages viewed, cookie identifiers and settings such as language","Retention: account information is deleted after the period needed to deal with misuse following account deletion (up to [1 year])."]],
   ["3. Purposes of use",["Providing the Service, verifying identity and managing sign-in","Creating a page for each professor and publishing students’ ratings of courses and professors","Checking posts and responding to misuse or violations of the Terms","Handling removal requests, reports and inquiries","Improving the Service and analyzing usage","Delivering advertisements and measuring their effectiveness","Complying with laws"]],
   ["4. Anonymity of posts",["Posts are shown anonymously. We never show information about the posting account to other users or professors.","However, we may disclose it to the extent necessary when required by law, such as a court order or a disclosure request under the Information Distribution Platform Act."]],
   ["5. Provision to third parties",["We do not provide personal data to third parties without consent, except:","• when required by law","• when necessary to protect a person’s life, body or property and consent is difficult to obtain","• in other cases permitted under the APPI"]],
@@ -326,7 +330,7 @@ en:{
  copyright:{title:"Copyright Policy",lead:"The Operator respects copyright and other intellectual property rights and responds appropriately to requests from rights holders.",secs:[
   ["Copyright in posts",["Copyright in reviews and other posts belongs to the user who posted them (Terms, Article 6)."]],
   ["Sharing past exams and materials",["Exam questions, lecture handouts and slides are usually works of the professor or university who created them.","Only share material that the university or professor does not prohibit from being distributed. Sharing without the rights holder’s permission may infringe copyright.","Do not share anything showing names, student IDs or other information that identifies a person."]],
-  ["Removal requests from rights holders",["If you believe your copyright is being infringed, send the following via the “Removal requests” page or to the address on the Contact page:","• your name (or organization) and contact details","• the content concerned (page, date posted, course name, etc.)","• the right being infringed and why you consider it infringed","• a statement that the information in your request is true"]],
+  ["Removal requests from rights holders",["If you believe your copyright is being infringed, send the following via the “Removal requests” page (sign-in required) or to the address on the Contact page:","• your name (or organization) and contact details","• the content concerned (page, date posted, course name, etc.)","• the right being infringed and why you consider it infringed","• a statement that the information in your request is true"]],
   ["How we respond",["We review each request and respond in accordance with the Information Distribution Platform Act and other laws.","Where appropriate, we ask the poster whether they consent to removal. If there is no objection within 7 days of our inquiry, we may remove the post.","We suspend the accounts of users who repeatedly infringe rights.","A person whose false request causes damage to others may be held responsible."]]
  ]},
  about:{title:"About the Operator",lead:"",secs:[
@@ -338,7 +342,7 @@ en:{
  ]},
  contact:{title:"Contact",lead:"Send questions, feedback and requests regarding your personal information to the address below.",secs:[
   ["Address",["senseiscorre@gmail.com","Replies may take a few days."]],
-  ["Where to send what",["Removal of posts: use the “Removal requests” page","Copyright matters: email us with the items listed in the Copyright Policy","Inappropriate reviews: use “Report” on each review","Requests to list a professor: email us the university, the professor’s name and department"]],
+  ["Where to send what",["Removal of posts: use the “Removal requests” page (sign-in required)","Copyright matters: email us with the items listed in the Copyright Policy","Inappropriate reviews or past exams: use “Report” on each one","Requests to list a professor: email us the university, the professor’s name and department"]],
   ["Please note",["We cannot answer questions about who posted a review, except as required by law."]]
  ]}
 }};
@@ -613,5 +617,9 @@ Object.assign(T.en, {
   compressing:"Compressing photo…", imgFail:"Could not load the files." });
 Object.assign(T.ja, { back:"戻る" });
 Object.assign(T.en, { back:"Back" });
+Object.assign(T.ja, { meSearchL:"名前で探す", meLatest5:"最新の5件です。名前で探せます。", meFound:n=>`${n}件見つかりました（最大20件）` });
+Object.assign(T.en, { meSearchL:"Search by name", meLatest5:"Showing the latest 5. Search by name.", meFound:n=>`${n} found (up to 20)` });
+Object.assign(T.ja, { ltToRev:"この授業を取る後輩へ", ltToSchool:"この大学を考えている人へ", ltToExam:"この資料を使う後輩へ", ltFromSenpai:"匿名の先輩より", ltFromStudent:"匿名の学生より" });
+Object.assign(T.en, { ltToRev:"To students taking this course", ltToSchool:"To anyone considering this university", ltToExam:"To students using this", ltFromSenpai:"— an anonymous senior", ltFromStudent:"— an anonymous student" });
 export const TERMS_VERSION="2026-10-20";
 export { T, LEGAL, PREFS, ENACTED };

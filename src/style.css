@@ -595,3 +595,31 @@ body.ab-locked > :not(.abwall){pointer-events:none;user-select:none}
 .authm .pwrules{gap:0;margin:0 0 2px;line-height:1.55}
 .authm .gbtn{padding-block:7px}
 .authm #lg-form .lb{margin-top:2px}
+/* 文章の入力欄：まじめなページは1行から伸びる下線の欄 */
+textarea.ruled{min-height:0;resize:none;overflow:hidden;box-sizing:border-box;line-height:1.7}
+/* カジュアルなページは「後輩への手紙」のようなカード（枠線なし・やわらかい紙の色） */
+:root{--letter:#FBF5E6;--letter-ink:#8A7550}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--letter:#23201A;--letter-ink:#B8A37C}}
+:root[data-theme="dark"]{--letter:#23201A;--letter-ink:#B8A37C}
+.letter{background:var(--letter);padding:14px 18px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.letter .lt-to{font-size:15px;font-weight:700;color:var(--letter-ink)}
+.letter .lt-to::after{content:"";display:block;width:2.2em;height:2px;background:var(--letter-ink);margin-top:6px;opacity:.5}
+.letter textarea{border:0;background:transparent;padding:2px 0;width:100%;font:inherit;font-size:16px;line-height:1.9;color:var(--ink);resize:none;overflow:hidden;box-sizing:border-box;min-height:0;outline:none}
+.letter:focus-within{box-shadow:inset 0 -2px 0 var(--letter-ink)}
+.letter .lt-from{align-self:flex-end;font-size:14px;color:var(--letter-ink)}
+/* 年度の選択も、学期や種類の四角と同じ大きさに */
+select.selbox{border:1px solid var(--ink);background:var(--paper);color:var(--ink);padding:6px 12px;font-size:16px;line-height:1.5;min-height:38px;font-family:inherit}
+/* 大きな見出しと説明の間を少し空ける */
+.title h1 + p{margin-top:12px}
+/* 過去問の「表示する」「ダウンロード」は四角で囲まず、文字のボタンに */
+.exbtns{gap:18px;align-items:center}
+.lnkbtn{background:none;border:0;padding:0;font:inherit;font-size:16px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.lnkbtn:disabled{opacity:.5;cursor:default}
+.viewer figcaption .lnkbtn{color:var(--paper)}
+/* 投稿の下の行：通報・削除・管理用のボタンは、どの投稿でも右側にそろえる */
+.ft .ftr{margin-left:auto;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.ft .ftr .rep{margin-left:0}
+/* マイページ：追加した先生・大学が多いときの検索欄 */
+.mesearch{display:flex;gap:6px 16px;align-items:center;flex-wrap:wrap;margin:12px 0 4px}
+.mesearch input{border:0;border-bottom:1.5px solid var(--rule);border-radius:0;padding:6px 0;font:inherit;font-size:16px;width:min(320px,100%);background:transparent;color:var(--ink);outline:none}
+.mesearch input:focus{border-bottom-color:var(--ink)}

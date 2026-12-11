@@ -475,7 +475,7 @@ function drawRevs(p, rs) {
         <div class="l1"><span class="course">${esc(cName(r.course))}</span><span class="date">${fmtDate(r.at)}</span></div>
         <div class="at">${r.again != null ? `<span>${esc(t("again"))}<b>${esc(r.again ? t("yes") : t("no"))}</b></span>` : ""}${r.att != null ? `<span>${esc(t("att"))}<b>${esc(r.att ? t("req") : t("opt"))}</b></span>` : ""}${r.grade ? `<span>${esc(t("grade"))}<b>${esc(G[r.grade] || r.grade)}</b></span>` : ""}</div>
         ${r.text ? trP(r.id, r.text) : ""}${replyHTML(r, replies[r.id], canReply)}
-        <div class="ft"><span>${esc(t("anon"))}</span>${trB(r.id, r.text)}${r.mine ? `<span class="mark me">${esc(t("mine"))}</span><button class="del" data-del="${esc(r.id)}">${esc(t("del"))}</button>` : reportBtn("review", r.id)}${S.ISADMIN ? adminHide("reviews", r.id) + adminDel("review", r.id) : ""}</div>
+        <div class="ft"><span>${esc(t("anon"))}</span>${trB(r.id, r.text)}<span class="ftr">${r.mine ? `<span class="mark me">${esc(t("mine"))}</span><button class="del" data-del="${esc(r.id)}">${esc(t("del"))}</button>` : reportBtn("review", r.id)}${S.ISADMIN ? adminHide("reviews", r.id) + adminDel("review", r.id) : ""}</span></div>
       </div>
     </article>`).join("") : `<div class="notice" style="margin-top:16px">${esc(rs.length ? t("noRevCourse") : t("noRev"))}</div>`;
   el.querySelectorAll("[data-del]").forEach(b => (b.onclick = async () => {
@@ -507,7 +507,7 @@ function openReply(revId, profId) {
   const v = modal(`<form class="mbox" novalidate>
     <h2>${esc(t("replyTitle"))}</h2><p class="small sub">${esc(t("replyLead"))}</p><p class="quote">${esc(r.text)}</p>
     <label class="lb small" for="rpl"><b>${esc(t("reply"))}</b> <span class="sub">${esc(t("replyRule"))}</span></label>
-    <textarea id="rpl" class="ruled" maxlength="300"></textarea><div id="rpl-check"></div>
+    <textarea id="rpl" class="ruled" maxlength="300" rows="1"></textarea><div id="rpl-check"></div>
     <div class="row"><button class="btn solid" type="submit">${esc(t("post"))}</button><button class="btn" type="button" data-close>${esc(t("cancel"))}</button><span class="msg" id="rpl-msg"></span></div></form>`);
   const ta = v.querySelector("#rpl"); ta.focus();
   v.querySelector("form").onsubmit = async e => {
@@ -625,7 +625,7 @@ function renderRate(app, pid) {
       <div class="q"><span class="lb">${esc(t("att"))}</span>${chips("f-att", ["1", "0"], f.att == null ? null : f.att ? "1" : "0", v => (v === "1" ? t("req") : t("opt")))}</div>
       <div class="q"><span class="lb">${esc(t("gradeQ"))}<small>${esc(t("optional"))}</small></span>${chips("f-grade", GRADES, f.grade || null, g => (S.LANG === "en" ? `${G[g]}（${g}）` : g))}</div>
       <div class="q"><label class="lb" for="f-text">${esc(t("comment"))}<small>${esc(t("commentRule"))}</small></label>
-        <div><textarea id="f-text" class="ruled" maxlength="400">${esc(f.text)}</textarea><div class="cnt" id="f-cnt"></div></div></div>
+        <div><div class="letter"><div class="lt-to">${esc(t("ltToRev"))}</div><textarea id="f-text" maxlength="400" rows="2">${esc(f.text)}</textarea><div class="lt-from">${esc(t("ltFromSenpai"))}</div></div><div class="cnt" id="f-cnt"></div></div></div>
     </div>
     <div id="f-check"></div>
     <div class="row"><button class="btn solid" type="submit" id="f-sub">${esc(t("submitAI"))}</button><a class="btn" href="#p.${esc(pid)}">${esc(t("cancel"))}</a><span class="msg" id="f-msg"></span></div>
@@ -875,7 +875,7 @@ function renderSchool(app, uid) {
         <div class="bd">
           <div class="cats">${SCATS.map(c => `<span><small>${esc(scatL(c))}</small><b>${r.s[c[0]]}</b></span>`).join("")}</div>
           ${r.text ? trP(r.id, r.text, "small sub") : ""}
-          <div class="small sub" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span>${fmtDate(r.at)}</span>${r.text ? trB(r.id, r.text) : ""}${r.mine ? `<span class="mark me">${esc(t("mine"))}</span><button class="del" data-sdel="${esc(r.id)}">${esc(t("del"))}</button>` : reportBtn("school", r.id)}${S.ISADMIN ? adminHide("school_ratings", r.id) + adminDel("school", r.id) : ""}</div>
+          <div class="small sub ft" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span>${fmtDate(r.at)}</span>${r.text ? trB(r.id, r.text) : ""}<span class="ftr">${r.mine ? `<span class="mark me">${esc(t("mine"))}</span><button class="del" data-sdel="${esc(r.id)}">${esc(t("del"))}</button>` : reportBtn("school", r.id)}${S.ISADMIN ? adminHide("school_ratings", r.id) + adminDel("school", r.id) : ""}</span></div>
         </div>
       </article>`).join("")}</div>
   </section>`;
@@ -902,7 +902,7 @@ function renderSRate(app, uid) {
     <div class="sheet">
       ${SCATS.map(c => `<div class="q"><span class="lb">${esc(scatL(c))}</span>${marks("s-" + c[0], [1, 2, 3, 4, 5].map(n => [String(n), n, n === 1 ? t("bad") : n === 5 ? t("good") : ""]), f.s[c[0]] ? String(f.s[c[0]]) : null)}</div>`).join("")}
       <div class="q"><label class="lb" for="f-text">${esc(t("oneLine"))}<small>${esc(t("oneLineRule"))}</small></label>
-        <div><textarea id="f-text" class="ruled" maxlength="250" style="min-height:4em">${esc(f.text)}</textarea><div class="cnt" id="f-cnt"></div></div></div>
+        <div><div class="letter"><div class="lt-to">${esc(t("ltToSchool"))}</div><textarea id="f-text" maxlength="250" rows="2">${esc(f.text)}</textarea><div class="lt-from">${esc(t("ltFromStudent"))}</div></div><div class="cnt" id="f-cnt"></div></div></div>
     </div>
     <div id="f-check"></div>
     <div class="row"><button class="btn solid" type="submit" id="f-sub">${esc(t("post"))}</button><a class="btn" href="#school.${esc(uid)}">${esc(t("cancel"))}</a><span class="msg" id="f-msg"></span></div>
@@ -967,9 +967,9 @@ function drawExams(p, list) {
   ${list.length ? list.map((x, i) => `
     <article class="ex">
       <div><div class="t">${esc(examTitle(x))}</div><div class="m"><span>${esc(cName(x.course))}</span><span>${esc(examSummary(x))}</span><span>${esc(t("sharedOn", fmtDate(x.created_at)))}</span></div></div>
-      <div class="exbtns"><button class="btn sm solid" data-open="${i}">${esc(t("view"))}</button><button class="btn sm" data-dl="${i}">${esc(t("download"))}</button></div>
+      <div class="exbtns"><button class="lnkbtn" data-open="${i}">${esc(t("view"))}</button><button class="lnkbtn" data-dl="${i}">${esc(t("download"))}</button></div>
       ${x.memo ? trP(x.id, x.memo) : ""}
-      <div class="ft"><span>${esc(t("anon"))}</span>${x.memo ? trB(x.id, x.memo) : ""}${x.is_mine ? `<span class="mark me">${esc(t("myShare"))}</span><button class="del" data-edel="${i}">${esc(t("del"))}</button>` : reportBtn("exam", x.id)}${S.ISADMIN ? adminHide("exams", x.id) + adminDel("exam", x.id) : ""}</div>
+      <div class="ft"><span>${esc(t("anon"))}</span>${x.memo ? trB(x.id, x.memo) : ""}<span class="ftr">${x.is_mine ? `<span class="mark me">${esc(t("myShare"))}</span><button class="del" data-edel="${i}">${esc(t("del"))}</button>` : reportBtn("exam", x.id)}${S.ISADMIN ? adminHide("exams", x.id) + adminDel("exam", x.id) : ""}</span></div>
     </article>`).join("") : `<div class="notice" style="margin-top:16px">${esc(t("noExam"))}</div>`}`;
   el.querySelectorAll("[data-open]").forEach(b => (b.onclick = () => openExam(list[+b.dataset.open])));
   el.querySelectorAll("[data-dl]").forEach(b => (b.onclick = async () => { b.disabled = true; try { await downloadExam(list[+b.dataset.dl]); } finally { b.disabled = false; } }));
@@ -995,8 +995,8 @@ function openExam(x) {
       const cap = document.createElement("figcaption");
       const nm = document.createElement("span"); nm.textContent = f.ext === "jpg" ? t("pageN", i + 1) : `${extLabel(f.ext)}　${dlName(x, f, i)}`;
       cap.appendChild(nm);
-      if (f.ext === "pdf") { const o = document.createElement("a"); o.className = "btn sm"; o.href = f.url; o.target = "_blank"; o.rel = "noopener"; o.textContent = t("openNew"); cap.appendChild(o); }
-      if (dl[i] && dl[i].url) { const a = document.createElement("a"); a.className = "btn sm solid"; a.href = dl[i].url; a.rel = "noopener"; a.textContent = t("download"); cap.appendChild(a); }
+      if (f.ext === "pdf") { const o = document.createElement("a"); o.className = "lnkbtn"; o.href = f.url; o.target = "_blank"; o.rel = "noopener"; o.textContent = t("openNew"); cap.appendChild(o); }
+      if (dl[i] && dl[i].url) { const a = document.createElement("a"); a.className = "lnkbtn"; a.href = dl[i].url; a.rel = "noopener"; a.textContent = t("download"); cap.appendChild(a); }
       fig.appendChild(cap);
       if (f.ext === "jpg") { const im = new Image(); im.alt = t("pageN", i + 1); im.src = f.url; fig.appendChild(im); }
       box.appendChild(fig);
@@ -1040,7 +1040,7 @@ function renderExamForm(app, pid) {
       <div class="q"><label class="lb" for="e-file">${esc(t("photos"))}<small>${esc(t("photosRule"))}</small></label>
         <div style="display:flex;flex-direction:column;gap:10px;min-width:0"><input id="e-file" type="file" accept="image/jpeg,image/png,image/webp,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,application/pdf" multiple><div class="thumbs" id="e-thumbs"></div><span class="small sub" id="e-fmsg"></span></div></div>
       <div class="q"><label class="lb" for="f-text">${esc(t("memo"))}<small>${esc(t("memoRule"))}</small></label>
-        <div><textarea id="f-text" class="ruled" maxlength="300" style="min-height:6em">${esc(f.text)}</textarea></div></div>
+        <div><div class="letter"><div class="lt-to">${esc(t("ltToExam"))}</div><textarea id="f-text" maxlength="300" rows="2">${esc(f.text)}</textarea><div class="lt-from">${esc(t("ltFromSenpai"))}</div></div></div></div>
       <div class="q"><span class="lb">${esc(t("confirm"))}<small>${esc(t("required"))}</small></span><div style="display:flex;flex-direction:column;gap:8px">
         <label class="agree"><input type="checkbox" id="e-a1" ${f.a1 ? "checked" : ""}>${esc(t("agree1"))}</label>
         <label class="agree"><input type="checkbox" id="e-a2" ${f.a2 ? "checked" : ""}>${esc(t("agree2"))}</label></div></div>
@@ -1144,7 +1144,7 @@ function openReport(kind, id) {
     <div class="lb small"><b>${esc(t("reasonQ"))}</b></div>
     <div class="chips stack" id="rp-r">${keys.map(k => `<button type="button" data-v="${k}" aria-pressed="false">${esc(R[k])}</button>`).join("")}</div>
     <label class="lb small" for="rp-note"><b>${esc(t("detail"))}</b> <span class="sub">${esc(t("detailRule"))}</span></label>
-    <textarea id="rp-note" class="ruled" maxlength="200" style="min-height:4em"></textarea>
+    <textarea id="rp-note" class="ruled" maxlength="200" rows="1"></textarea>
     <div class="row"><button class="btn solid" type="submit">${esc(t("send"))}</button><button class="btn" type="button" data-close>${esc(t("cancel"))}</button><span class="msg" id="rp-msg"></span></div></form>`);
   v.querySelectorAll("#rp-r button").forEach(b => (b.onclick = () => { reason = b.dataset.v; v.querySelectorAll("#rp-r button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); }));
   v.querySelector("#rp-r button").focus();
@@ -1200,8 +1200,8 @@ function renderRemoval(app, pid) {
       <div class="q"><label class="lb" for="r-uni">${esc(t("rUni"))}<small>${esc(t("required"))}</small></label><div style="position:relative;min-width:0"><input id="r-uni" type="text" maxlength="80" autocomplete="off" value="${esc(f.uni)}"><ul class="dd" id="r-udd" hidden></ul></div></div>
       <div class="q"><label class="lb" for="r-target">${esc(t("rTarget"))}<small>${esc(t("required"))}</small></label><div style="position:relative;min-width:0"><input id="r-target" type="text" maxlength="200" autocomplete="off" value="${esc(f.target)}"><ul class="dd" id="r-pdd" hidden></ul></div></div>
       <div class="q"><span class="lb">${esc(t("rScope"))}<small>${esc(t("required"))}</small></span><div>${chips("r-scope", Object.keys(SC), f.scope, k => SC[k])}
-        <div id="r-snw" ${f.scope === "other" ? "" : "hidden"} style="margin-top:12px"><label class="lb" for="r-snote" style="display:block;margin-bottom:4px">${esc(t("rScopeNote"))}</label><textarea id="r-snote" class="ruled" maxlength="300" style="min-height:3em">${esc(f.scopeNote)}</textarea></div></div></div>
-      <div class="q"><label class="lb" for="r-reason">${esc(t("rReason"))}<small>${esc(t("required"))}</small></label><textarea id="r-reason" class="ruled" maxlength="1000">${esc(f.reason)}</textarea></div>
+        <div id="r-snw" ${f.scope === "other" ? "" : "hidden"} style="margin-top:12px"><label class="lb" for="r-snote" style="display:block;margin-bottom:4px">${esc(t("rScopeNote"))}</label><textarea id="r-snote" class="ruled" maxlength="300" rows="1">${esc(f.scopeNote)}</textarea></div></div></div>
+      <div class="q"><label class="lb" for="r-reason">${esc(t("rReason"))}<small>${esc(t("required"))}</small></label><textarea id="r-reason" class="ruled" maxlength="1000" rows="1">${esc(f.reason)}</textarea></div>
       <div class="q"><span class="lb">${esc(t("confirm"))}<small>${esc(t("required"))}</small></span><label class="agree"><input type="checkbox" id="r-agree" ${f.agree ? "checked" : ""}>${esc(t("rAgree"))}</label></div>
     </div>
     <div class="row"><button class="btn solid" type="submit" id="r-sub">${esc(t("send"))}</button><span class="msg" id="r-msg"></span></div>
@@ -1749,6 +1749,11 @@ function renderMe(app) {
     const rest = total ? total - items.length : 0;
     return `<ul class="melist">${items.map((h, i) => (i < ML || open ? h : h.replace(/^<li/, '<li hidden data-more'))).join("")}</ul>${items.length > ML ? `<button class="btn sm memore" type="button"${tb ? ` data-tb="${tb}"` : ""}>${esc(open ? t("showLess") : t("showMore", items.length - ML))}</button>` : ""}${open && rest > 0 ? ` <button class="btn sm" type="button" data-memore="${tb}">${esc(t("loadMoreN", rest))}</button>` : ""}`;
   };
+  // 追加した先生・大学：20件までは「もっと見る」で全部、20件を超えたら最新5件と名前の検索だけにする
+  const addedRow = { professors: p => `<li><a href="#p.${esc(p.id)}">${esc(S.LANG === "en" ? p.name_en || p.name : p.name || p.name_en)}</a><span class="sub small">${esc(uniById(p.university_id) ? uName(uniById(p.university_id)) : "")}</span><button class="del" data-odel="prof|${esc(p.id)}">${esc(t("del"))}</button></li>`,
+    universities: u => `<li><a href="#u.${esc(u.id)}">${esc(S.LANG === "en" ? u.name_en || u.name : u.name)}</a><button class="del" data-odel="uni|${esc(u.id)}">${esc(t("del"))}</button></li>` };
+  const addedList = (tb, items, total) => total <= 20 ? mlist(items.map(addedRow[tb]))
+    : `<div class="mesearch"><input type="search" data-msearch="${tb}" maxlength="60" aria-label="${esc(t("meSearchL"))}"><span class="sub small" data-mnote="${tb}">${esc(t("meLatest5"))}</span></div><ul class="melist" data-mlist="${tb}">${items.slice(0, ML).map(addedRow[tb]).join("")}</ul>`;
   const pn = id => { const x = d.names[id]; return x ? pName(x) : "—"; };
   const hiddenMark = r => (r.status === "hidden" ? `・<span class="sub">${esc(t("adminHidden"))}</span>` : "");
   const me = S.ME || {}, google = me.provider === "google";
@@ -1770,8 +1775,8 @@ function renderMe(app) {
   ${sec(t("meReviews"), d.rv.length, d.rv.length ? mlist(d.rv.map(r => `<li><a href="#p.${esc(r.professor_id)}">${esc(pn(r.professor_id))}</a><span class="sub small">${esc(r.course)}・${Number(r.quality).toFixed(1)}・${fmtDate(r.created_at)}${hiddenMark(r)}</span><button class="del" data-mdel="review|${esc(r.id)}">${esc(t("del"))}</button></li>`)) : none)}
   ${sec(t("meSchools"), d.sc.length, d.sc.length ? mlist(d.sc.map(r => { const u = uniById(r.university_id); const avg = SCATS.reduce((a, [k]) => a + r[k], 0) / SCATS.length; return `<li><a href="#school.${esc(r.university_id)}">${esc(u ? uName(u) : "—")}</a><span class="sub small">${avg.toFixed(1)}・${fmtDate(r.created_at)}${hiddenMark(r)}</span><button class="del" data-mdel="school|${esc(r.id)}">${esc(t("del"))}</button></li>`; })) : none)}
   ${sec(t("meExams"), d.ex.length, d.ex.length ? mlist(d.ex.map(x => `<li><a href="#p.${esc(x.professor_id)}">${esc(pn(x.professor_id))}</a><span class="sub small">${esc(x.course)}・${x.year}${hiddenMark(x)}</span><button class="del" data-mdel="exam|${esc(x.id)}">${esc(t("del"))}</button></li>`)) : none)}
-  ${sec(t("meAddedUnis"), d.nUn, d.un.length ? mlist(d.un.map(u => `<li><a href="#u.${esc(u.id)}">${esc(S.LANG === "en" ? u.name_en || u.name : u.name)}</a><button class="del" data-odel="uni|${esc(u.id)}">${esc(t("del"))}</button></li>`), "universities", d.nUn) : none)}
-  ${sec(t("meAddedProfs"), d.nPf, d.pf.length ? mlist(d.pf.map(p => `<li><a href="#p.${esc(p.id)}">${esc(S.LANG === "en" ? p.name_en || p.name : p.name || p.name_en)}</a><span class="sub small">${esc(uniById(p.university_id) ? uName(uniById(p.university_id)) : "")}</span><button class="del" data-odel="prof|${esc(p.id)}">${esc(t("del"))}</button></li>`), "professors", d.nPf) : none)}
+  ${sec(t("meAddedUnis"), d.nUn, d.un.length ? addedList("universities", d.un, d.nUn) : none)}
+  ${sec(t("meAddedProfs"), d.nPf, d.pf.length ? addedList("professors", d.pf, d.nPf) : none)}
   ${sec(t("meRequests"), d.nRep + d.nRem, `<p class="small">${esc(t("meReported", d.nRep))}　${esc(t("meRemovals", d.nRem))}</p>${d.rems.length ? `<ul class="melist">${[...d.rems].sort((a, b) => (a.status === "done") - (b.status === "done")).map(r => `<li><span>${esc(str(r.target, 60))}</span><span class="sub small">${esc((t("scopes") || {})[r.scope] || "")}・${fmtDate(r.created_at)}</span><span class="mark ${r.status === "done" ? "ok" : "warn"}">${esc(r.status === "done" ? t("stDone") : t("stOpen"))}</span></li>`).join("")}</ul>` : ""}`)}
   <section class="mesec"><h2>${esc(t("signOut"))}</h2><div class="mebtn"><button class="btn" id="me-out">${esc(t("signOut"))}</button></div></section>
   <section class="mesec danger"><h2>${esc(t("leaveTitle"))}</h2><div class="mebtn"><button class="btn" id="me-leave">${esc(t("leave"))}</button></div></section>`;
@@ -1800,7 +1805,27 @@ function renderMe(app) {
     if (!ok) return toast(t("delFail"));
     invalidate("me", "myrev", "mysr", "revs", "profs", "school", "exams"); toast(t("deleted")); render();
   }));
-  app.querySelectorAll("[data-odel]").forEach(b => (b.onclick = () => { const [k, id] = b.dataset.odel.split("|"); deleteOwn(k, id); }));
+  const bindOdel = root => root.querySelectorAll("[data-odel]").forEach(b => (b.onclick = () => { const [k, id] = b.dataset.odel.split("|"); deleteOwn(k, id); }));
+  bindOdel(app);
+  app.querySelectorAll("[data-msearch]").forEach(inp => {
+    const tb = inp.dataset.msearch, ul = app.querySelector(`[data-mlist="${tb}"]`), note = app.querySelector(`[data-mnote="${tb}"]`);
+    const key = tb === "professors" ? "pf" : "un"; let seq = 0;
+    inp.oninput = () => {
+      clearTimeout(inp.t); const my = ++seq;
+      inp.t = setTimeout(async () => {
+        const v = inp.value.normalize("NFKC").trim().replace(/[%_,()*\\]/g, "");
+        if (!v) { ul.innerHTML = d[key].slice(0, ML).map(addedRow[tb]).join(""); note.textContent = t("meLatest5"); bindOdel(ul); return; }
+        const pat = "%" + v.replace(/\s+/g, "%") + "%";
+        const ors = [`name.ilike.${pat}`, `name_en.ilike.${pat}`].concat(tb === "professors" ? [`kana.ilike.${pat}`] : []).join(",");
+        const cols = tb === "professors" ? "id,name,name_en,university_id,created_at" : "id,name,name_en,created_at";
+        const { data, error } = await sb.from(tb).select(cols).eq("created_by", S.MYID).or(ors).order("created_at", { ascending: false }).limit(20);
+        if (my !== seq) return;
+        if (error) { note.textContent = t("loadFail"); return; }
+        ul.innerHTML = data.map(addedRow[tb]).join(""); bindOdel(ul);
+        note.textContent = data.length ? t("meFound", data.length) : t("noResults");
+      }, 300);
+    };
+  });
   $("#me-out").onclick = async () => { await sb.auth.signOut(); toast(t("signedOut")); go("home"); };
   $("#me-leave").onclick = openLeave;
   $("#me-email").textContent = me.email || "—";
@@ -2351,15 +2376,19 @@ function applyTheme(v) {
 }
 /* 複数行の入力欄には、いつも文字数を出す（個別に数えている欄はそのまま） */
 function autoCounters() {
-  document.querySelectorAll("textarea[maxlength]:not([data-cnt])").forEach(ta => {
+  document.querySelectorAll("textarea:not([data-cnt])").forEach(ta => {
     ta.dataset.cnt = "1";
-    const nx = ta.nextElementSibling;
+    // 1行（手紙のカードは2行）から始まり、書いた分だけ下に伸びる
+    const grow = () => { if (!ta.offsetParent) return; ta.style.height = "auto"; ta.style.height = ta.scrollHeight + ta.offsetHeight - ta.clientHeight + "px"; };
+    ta.addEventListener("input", grow); ta.addEventListener("focus", grow); requestAnimationFrame(grow);
+    if (!ta.hasAttribute("maxlength")) return;
+    const host = ta.closest(".letter") || ta, nx = host.nextElementSibling;
     if (nx && nx.classList.contains("cnt")) return;
     // 入力欄が表の列に直接置かれているときは、文字数を同じ列に並べるために包む
-    if (ta.parentElement && ta.parentElement.classList.contains("q")) { const w = document.createElement("div"); w.style.minWidth = "0"; ta.before(w); w.appendChild(ta); }
+    if (host.parentElement && host.parentElement.classList.contains("q")) { const w = document.createElement("div"); w.style.minWidth = "0"; host.before(w); w.appendChild(host); }
     const max = +ta.getAttribute("maxlength"), c = document.createElement("div"); c.className = "cnt";
     const up = () => { c.textContent = t("cnt", [...ta.value].length, max); };
-    ta.after(c); up(); ta.addEventListener("input", up);
+    host.after(c); up(); ta.addEventListener("input", up);
   });
 }
 new MutationObserver(() => autoCounters()).observe(document.documentElement, { childList: true, subtree: true });
