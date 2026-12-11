@@ -209,7 +209,7 @@ function renderHome(app) {
   inp.oninput = () => {
     const q = norm(inp.value);
     const hits = q ? allUnis().filter(u => uniMatches(u, q)).slice(0, 30) : [];
-    out.innerHTML = hits.map(u => `<li><a href="#u.${esc(u.id)}"><span>${esc(uName(u))}${S.LANG === "en" && u.en ? `<span class="sub">　${esc(u.name)}</span>` : ""}</span><span class="sub">${esc(uPref(u))}</span></a></li>`).join("");
+    out.innerHTML = hits.map(u => `<li><a href="#u.${esc(u.id)}"><span class="hm">${esc(uName(u))}</span><span class="sub hc">${esc(uPref(u))}</span></a></li>`).join("");
     $("#uafter").innerHTML = q ? `<div class="addrow"><a class="btn sm" href="#adduni" data-addu="${esc(inp.value.trim())}">＋ ${esc(t("addUniBtn"))}</a></div>` : "";
   };
   kbNav(inp, out, () => goUniResults("p", inp.value));
@@ -272,7 +272,7 @@ function renderFind(app, uid) {
     const raw = inp.value.trim(), q = norm(raw);
     const cur = peek("profs:" + uid), list = Array.isArray(cur) ? cur : [];
     const hits = q ? list.filter(p => profMatches(p, q)).slice(0, 12) : [];
-    out.innerHTML = hits.map(p => { const s = p.s, alt = pAlt(p); return `<li><a href="#p.${esc(p.id)}"><span><span class="nm">${esc(pName(p))}</span>${alt ? `<span class="sub">　${esc(alt)}</span>` : ""}<span class="sub">　${esc(dName(p.dept, p.uni))}</span></span><span class="sub">${s.n ? esc(t("scoreN", s.q.toFixed(1), s.n)) : esc(t("noReviews"))}</span></a></li>`; }).join("");
+    out.innerHTML = hits.map(p => { const s = p.s; return `<li><a href="#p.${esc(p.id)}"><span class="hm"><span class="nm">${esc(pName(p))}</span><span class="sub">　${esc(dName(p.dept, p.uni))}</span></span><span class="sub hc">${s.n ? esc(t("scoreN", s.q.toFixed(1), s.n)) : esc(t("noReviews"))}</span></a></li>`; }).join("");
     const exact = hits.some(p => sameProf(p, [raw]));
     let html = "";
     if (cur === undefined && q) html += `<div class="small sub">${esc(t("loading"))}</div>`;
@@ -312,7 +312,7 @@ function renderUniResults(app, m, q) {
   const href = u => (m === "s" ? "#school." : "#u.") + u.id;
   app.innerHTML = `${crumb(["#home", t("top")], [null, t("searchTop")])}
   <section class="title"><h1>${esc(t("resultsTitle", q))}</h1><p>${esc(t("uniResultsCount", list.length))}</p></section>
-  ${list.length ? `<ul class="hits static">${list.map(u => `<li><a href="${href(u)}"><span>${esc(uName(u))}${S.LANG === "en" && u.en ? `<span class="sub">　${esc(u.name)}</span>` : ""}</span><span class="sub">${esc(uPref(u))}</span></a></li>`).join("")}</ul>` : `<div class="notice">${esc(t("noResults"))}</div>`}
+  ${list.length ? `<ul class="hits static">${list.map(u => `<li><a href="${href(u)}"><span class="hm">${esc(uName(u))}</span><span class="sub hc">${esc(uPref(u))}</span></a></li>`).join("")}</ul>` : `<div class="notice">${esc(t("noResults"))}</div>`}
   <div class="addrow"><a class="btn sm" href="#adduni" data-addu="${esc(q)}">＋ ${esc(t("addUniBtn"))}</a></div>`;
 }
 const goResults = (uid, q) => { q = q.trim(); if (q && uid) { S.pendingTeacher = ""; go("find." + uid + "~" + q); } };
@@ -376,7 +376,7 @@ function showProfHits() {
   const list = S.ctxUni ? profsOf(S.ctxUni) : [];
   const hits = q && Array.isArray(list) ? list.filter(p => profMatches(p, q)).slice(0, 10) : [];
   if (!hits.length) { dd.hidden = true; return; }
-  dd.innerHTML = hits.map(p => `<li><a href="#p.${esc(p.id)}"><span>${esc(pName(p))}<span class="sub">　${esc(dName(p.dept, p.uni))}</span></span><span class="sub">${p.s.n ? p.s.q.toFixed(1) + " / 5" : esc(t("noReviews"))}</span></a></li>`).join("");
+  dd.innerHTML = hits.map(p => `<li><a href="#p.${esc(p.id)}"><span class="hm">${esc(pName(p))}<span class="sub">　${esc(dName(p.dept, p.uni))}</span></span><span class="sub hc">${p.s.n ? p.s.q.toFixed(1) + " / 5" : esc(t("noReviews"))}</span></a></li>`).join("");
   dd.hidden = false;
   dd.querySelectorAll("a").forEach(a => { a.onmousedown = e => e.preventDefault(); a.onclick = () => { S.pendingTeacher = ""; $("#b-prof").blur(); }; });
 }
@@ -666,7 +666,7 @@ function roster(list, showDept) {
     <div class="rrow rhd"><span>${esc(t("ov"))}</span><span>${esc(t("name"))}</span><span class="wide">${showDept ? esc(t("dept")) : ""}</span><span class="wide num">${esc(t("count"))}</span><span class="wide num">${esc(t("again"))}</span><span class="wide num">${esc(t("diff"))}</span></div>
     ${list.map(p => { const s = p.s; return `<a class="rrow" href="#p.${esc(p.id)}">
       <span class="sq ${cls(s.n ? s.q : null)}">${s.n ? s.q.toFixed(1) : "—"}</span>
-      <span class="nm">${esc(pName(p))}${pAlt(p) ? `<span class="alt2">${esc(pAlt(p))}</span>` : ""}<span class="mob">${showDept ? esc(dName(p.dept, p.uni)) + "　" : ""}${esc(s.n ? t("mobLine", s.n, s.again ?? "—", s.d.toFixed(1)) : t("noReviews"))}</span></span>
+      <span class="nm">${esc(pName(p))}<span class="mob">${showDept ? esc(dName(p.dept, p.uni)) + "　" : ""}${esc(s.n ? t("mobLine", s.n, s.again ?? "—", s.d.toFixed(1)) : t("noReviews"))}</span></span>
       <span class="wide small">${showDept ? esc(dName(p.dept, p.uni)) : ""}</span>
       <span class="wide num">${s.n || "—"}</span>
       <span class="wide num">${s.n && s.again != null ? s.again + "%" : "—"}</span>

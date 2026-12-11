@@ -514,3 +514,7 @@ body.ab-locked > :not(.abwall){pointer-events:none;user-select:none}
 /* 管理画面：未対応と対応済みのタブ */
 .admh{font-family:var(--f-serif);font-size:22px;margin:8px 0 6px}
 .admtabs button{min-width:0;font-size:16px;padding:8px 16px 6px}
+/* 候補の一覧：名前と学部は1行に収め（長いときは…で省略）、右端の件数は位置をそろえる */
+.hits a{align-items:baseline}
+.hits .hm{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.hits .hc{flex:none;white-space:nowrap;text-align:right;min-width:7.5em}
