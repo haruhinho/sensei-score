@@ -1262,46 +1262,11 @@ document.addEventListener("click", e => {
 // 別の画面に移ったら、自動で開いたポップアップは閉じる
 window.addEventListener("hashchange", closeAuth);
 
-/* ---------- Google でログイン（Google Identity Services の公式ボタン → Supabase に ID トークンを渡す） ---------- */
+/* ---------- Google でログイン（Google のアカウント選択 → ID トークンを Supabase に渡す） ---------- */
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
-let gisLoad = null;
-const loadGis = () => (gisLoad ||= new Promise((res, rej) => {
-  if (window.google && google.accounts && google.accounts.id) return res();
-  const sc = document.createElement("script");
-  sc.src = "https://accounts.google.com/gsi/client"; sc.async = true;
-  sc.onload = () => res(); sc.onerror = () => { gisLoad = null; rej(new Error("gis")); };
-  document.head.appendChild(sc);
-}));
 const randHex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, "0")).join("");
 async function sha256Hex(s) { const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join(""); }
-async function mountGoogleButton(root, { canShow, before, onError, onDone }) {
-  const box = root.querySelector("#lg-gis"), fallback = root.querySelector("#lg-google");
-  if (!GOOGLE_CLIENT_ID || !box || !window.crypto || !crypto.subtle) return;
-  // 公式ボタンは前回のアカウントで「〜として続行」になることがあるので、毎回アカウントを選べる入口も置く
-  const other = root.querySelector("#lg-gother");
-  if (other) { other.hidden = false; other.onclick = () => { if (!canShow()) return fallback.click(); before(); startGoogleSelect(); }; }
-  try { await loadGis(); } catch { return; }                 // 読み込めなければ、今までのボタン（画面の移動でログイン）のまま
-  if (!box.isConnected) return;
-  const nonce = randHex(16);
-  google.accounts.id.initialize({
-    client_id: GOOGLE_CLIENT_ID, nonce: await sha256Hex(nonce), ux_mode: "popup", auto_select: false, itp_support: true,
-    callback: async r => {
-      before();
-      const { error } = await sb.auth.signInWithIdToken({ provider: "google", token: r.credential, nonce });
-      if (error) { console.error(error); onError(); } else onDone();
-    },
-  });
-  const dark = document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
-  google.accounts.id.renderButton(box, {
-    type: "standard", theme: dark ? "filled_black" : "outline", size: "large", shape: "rectangular", text: "continue_with",
-    logo_alignment: "center", locale: S.LANG === "en" ? "en" : "ja", width: Math.min(400, Math.max(200, Math.round(fallback.getBoundingClientRect().width || 320))),
-  });
-  const sync = () => { const ok = canShow(); box.hidden = !ok; fallback.hidden = ok; };
-  sync();
-  const ag = root.querySelector("#lg-agree"); if (ag) ag.addEventListener("change", sync);
-}
-
-/* 別の Google アカウントでログイン：Google のアカウント選択画面を必ず出し、ID トークンを受け取って戻る（このサイトのアドレスに戻る） */
+/* Google のアカウント選択画面を必ず出し、ID トークンを受け取って、このサイトのアドレスに戻る */
 async function startGoogleSelect() {
   const nonce = randHex(16), state = randHex(12);
   try {
@@ -1339,7 +1304,7 @@ function renderLogin(app, mode, inModal) {
     <div class="tabs" role="tablist"><a role="tab" href="#login" aria-selected="${!su}">${esc(t("loginTitle"))}</a><a role="tab" href="#signup" aria-selected="${su}">${esc(t("signupTitle"))}</a></div>
     ${note ? `<div class="notice"><b>${esc(note)}</b></div>` : ""}
     ${su ? `<label class="agree"><input type="checkbox" id="lg-agree">${esc(t("agreeA"))}<a href="#terms" target="_blank" rel="noopener">${esc(t("fTerms"))}</a>${esc(t("agreeB"))}<a href="#privacy" target="_blank" rel="noopener">${esc(t("fPrivacy"))}</a>${esc(t("agreeC"))}</label>` : ""}
-    <div class="gwrap"><button type="button" class="btn wide" id="lg-google">${esc(t("google"))}</button><div id="lg-gis" class="gis" hidden></div><button type="button" class="linkbtn gother" id="lg-gother" hidden>${esc(t("googleOther"))}</button></div>
+    <button type="button" class="btn wide gbtn" id="lg-google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.8 6C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg><span>${esc(t("google"))}</span></button>
     <div class="or"><span>${esc(t("or"))}</span></div>
     <form id="lg-form" novalidate>
       <label class="lb small" for="lg-email"><b>${esc(t("emailL"))}</b></label>
@@ -1349,7 +1314,6 @@ function renderLogin(app, mode, inModal) {
       ${su ? `<p class="small sub">${esc(t("signupNote"))}</p>` : `<p class="small"><a href="#reset">${esc(t("forgotPw"))}</a></p>`}
       <div class="msg" id="lg-msg" aria-live="polite"></div>
     </form>
-    <p class="small switch">${su ? `${esc(t("haveAcct"))} <a href="#login">${esc(t("loginTitle"))}</a>` : `${esc(t("noAcct"))} <a href="#signup">${esc(t("signupTitle"))}</a>`}</p>
   </section>`;
   const msg = $("#lg-msg"), setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
   const done = () => { toast(t("loggedIn")); if (inModal) closeAuth(); else go("home"); };
@@ -1358,17 +1322,11 @@ function renderLogin(app, mode, inModal) {
   $("#lg-google").onclick = async () => {
     if (!agreed()) return setMsg(t("eAgreeS"), 1);
     if (su) try { sessionStorage.setItem("kohyo.agreed", TERMS_VERSION); } catch {}
-    const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
+    // Google のアカウント一覧を必ず出して選んでもらう（戻り先はこのサイトなので、Google の画面に Supabase のアドレスが出ない）
+    if (GOOGLE_CLIENT_ID && window.crypto && crypto.subtle) return startGoogleSelect();
+    const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: "select_account" } } });
     if (error) setMsg(t("authFail"), 1);
   };
-  // Google の公式ボタン（このサイトの上でログインするので、Google の画面に Supabase のアドレスが出ない）。
-  // 新規登録では、同意にチェックするまでは公式ボタンを出さず、こちらのボタンで注意を出す
-  mountGoogleButton(app, {
-    canShow: () => agreed(),
-    before: () => { if (su) try { sessionStorage.setItem("kohyo.agreed", TERMS_VERSION); } catch {} },
-    onError: () => setMsg(t("authFail"), 1),
-    onDone: done,
-  });
   $("#lg-form").onsubmit = async e => {
     e.preventDefault();
     if (S.busy) return;
@@ -1716,9 +1674,7 @@ function renderMe(app) {
   <section class="mesec"><h2>${esc(t("meSecurity"))}</h2>
     ${google ? "" : `<div class="merow"><div><b>${esc(t("mePwTitle"))}</b></div><a class="btn sm" href="#newpw">${esc(t("mePwChange"))}</a></div>`}
     <div class="merow"><div><b>${esc(t("signOut"))}</b></div><button class="btn sm" id="me-out">${esc(t("signOut"))}</button></div>
-    <div class="merow"><div><b>${esc(t("meOutAll"))}</b></div><button class="btn sm" id="me-outall">${esc(t("meOutAll"))}</button></div>
   </section>
-  <section class="mesec"><h2>${esc(t("meData"))}</h2><div class="merow"><button class="btn sm" id="me-data">${esc(t("meDataBtn"))}</button></div></section>
   <section class="mesec danger"><h2>${esc(t("leaveTitle"))}</h2><div class="merow"><button class="btn sm" id="me-leave">${esc(t("leave"))}</button></div></section>`;
   $("#me-name").textContent = (S.ME && S.ME.name) || t("signedIn");
   app.querySelectorAll(".memore").forEach(b => (b.onclick = () => {
@@ -1747,10 +1703,6 @@ function renderMe(app) {
   }));
   app.querySelectorAll("[data-odel]").forEach(b => (b.onclick = () => { const [k, id] = b.dataset.odel.split("|"); deleteOwn(k, id); }));
   $("#me-out").onclick = async () => { await sb.auth.signOut(); toast(t("signedOut")); go("home"); };
-  $("#me-outall").onclick = async () => {
-    if (!(await askConfirm({ title: t("cfOutAll"), body: t("meOutAllLead"), ok: t("cfOutAllOk"), danger: false }))) return;
-    await sb.auth.signOut({ scope: "global" }).catch(() => sb.auth.signOut()); toast(t("signedOut")); go("home");
-  };
   $("#me-leave").onclick = openLeave;
   $("#me-email").textContent = me.email || "—";
   const ne = $("#me-newemail"); if (ne) ne.textContent = t("meEmailPending", me.newEmail);
@@ -1758,7 +1710,7 @@ function renderMe(app) {
   $("#me-name-edit").onclick = () => editName();
   $("#me-lang").onchange = e => setLang(e.target.value);
   $("#me-theme").onchange = e => { const v = e.target.value; try { localStorage.setItem("kohyo.theme", v); } catch {} applyTheme(v); };
-  $("#me-data").onclick = e => downloadMyData(e.target);
+
 }
 /* マイページ：表示名の変更（Google の名前とは別に保存するので、次に Google でログインしても上書きされない） */
 function editName() {
@@ -1795,22 +1747,6 @@ function openEmailChange() {
     f.innerHTML = `<h2>${esc(t("emChangeTitle"))}</h2><div class="notice"><b></b></div><div class="row"><button class="btn" type="button" data-close>${esc(t("close"))}</button></div>`;
     f.querySelector("b").textContent = t("emSent", em);
   };
-}
-/* マイページ：自分の投稿をまとめて JSON で保存する */
-async function downloadMyData(btn) {
-  btn.disabled = true;
-  try {
-    const mine = tb => sb.from(tb).select("*").eq("user_id", S.MYID).order("created_at", { ascending: false }).then(r => { if (r.error) throw r.error; return r.data; });
-    const [reviews, school_ratings, exams] = await Promise.all([mine("reviews"), mine("school_ratings"), mine("exams")]);
-    const me = S.ME || {};
-    const out = { exported_at: new Date().toISOString(), account: { email: me.email, display_name: me.name, login: me.provider, created_at: me.created }, reviews, school_ratings, exams };
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }));
-    a.download = `sensei-score-mydata-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    toast(t("meDataDone"));
-  } catch (e) { console.error(e); toast(t("loadFail")); }
-  finally { btn.disabled = false; }
 }
 function openLeave() {
   const v = modal(`<form class="mbox" novalidate><h2>${esc(t("leaveTitle"))}</h2><p class="small">${esc(t("leaveLead"))}</p>

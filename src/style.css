@@ -497,3 +497,8 @@ main .btn.wide{min-width:0}
 .gother[hidden]{display:none}
 @media (max-width:640px){.auth .btn.sm.mhide{display:none}}
 @media (max-width:360px){#lang-btn{width:76px}.auth .btn.sm{width:72px}}
+/* ログイン・新規登録のタブは、文字を各タブの真ん中に */
+.auth-card .tabs a{flex:1 1 0;min-width:0;text-align:center}
+/* Google でログインのボタン */
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px}
+.gbtn svg{width:18px;height:18px;flex:none}
