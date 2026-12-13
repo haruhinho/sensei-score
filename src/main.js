@@ -1152,7 +1152,10 @@ function modal(inner, klass) {
     // ×などで閉じたときは、開いたときに足した履歴を1つ戻しておく（別の画面へ移った場合はそのまま）
     if (fromPop !== true) setTimeout(() => { if (history.state && history.state.modalId === mid) { ignorePop++; history.back(); } }, 0);
   };
-  v.addEventListener("click", e => { if (v.dataset.req) return; if (e.target === v || e.target.closest("[data-close]")) close(); });
+  // 外側で押して外側で離したときだけ閉じる（入力欄の文字を選びながら外へ出たときに閉じないように）
+  let downOut = false;
+  v.addEventListener("mousedown", e => { downOut = e.target === v; });
+  v.addEventListener("click", e => { if (v.dataset.req) return; if ((e.target === v && downOut) || e.target.closest("[data-close]")) close(); downOut = false; });
   v.close = close;
   return v;
 }
@@ -1362,7 +1365,7 @@ async function pwLeaked(pw) {
 }
 const pwField = (id, ac, label) => `<label class="lb small" for="${id}"><b>${esc(label)}</b></label>
   <div class="pwrow"><input id="${id}" type="password" autocomplete="${ac}" class="box" maxlength="72" spellcheck="false" autocapitalize="off"><button type="button" class="pweye" data-eye="${id}" aria-label="${esc(t("pwShow"))}" aria-pressed="false">${esc(t("pwShowS"))}</button></div>`;
-const pwRuleList = () => `<ul class="pwrules small" id="pw-rules">${["pwLen", "pwMix", "pwNoEmail"].map(k => `<li data-r="${k}">${esc(t(k))}</li>`).join("")}</ul>`;
+const pwRuleList = () => `<ul class="pwrules small" id="pw-rules">${["pwLen", "pwMix"].map(k => `<li data-r="${k}">${esc(t(k))}</li>`).join("")}</ul>`;
 function bindPwUi(root, emailFn) {
   root.querySelectorAll("[data-eye]").forEach(b => (b.onclick = () => {
     const i = root.querySelector("#" + b.dataset.eye), show = i.type === "password";
@@ -1469,6 +1472,8 @@ function renderLogin(app, mode, inModal) {
   if (mode === "newpw") return renderNewPw(app);
   if (mode === "reset") return renderReset(app, inModal);
   const su = mode === "signup";
+  // 確認コードを送ったあとは、ログインのタブに移っても、新規登録に戻ればコードの入力画面から続けられる
+  if (su && !S.pendingSignup) { try { S.pendingSignup = JSON.parse(sessionStorage.getItem("kohyo.pendingSignup") || "null"); } catch {} }
   if (S.AUTH === "in") { app.innerHTML = `<section class="auth-card"><h1>${esc(su ? t("signupTitle") : t("loginTitle"))}</h1><div class="notice"><b>${esc(t("signedInAs", (S.ME && S.ME.name) || t("signedIn")))}</b></div><a class="btn" href="#home">${esc(t("backTop"))}</a></section>`; return; }
   const note = S.authNote; S.authNote = "";
   app.innerHTML = `<section class="auth-card">
@@ -1481,7 +1486,7 @@ function renderLogin(app, mode, inModal) {
       <label class="lb small" for="lg-email"><b>${esc(t("emailL"))}</b></label>
       <input id="lg-email" type="email" autocomplete="${su ? "email" : "username"}" class="box" maxlength="120" spellcheck="false" autocapitalize="off">
             ${su ? pwField("pw-new", "new-password", t("pwL")) + pwRuleList() + pwField("pw-new2", "new-password", t("pw2L"))
-              + `<label class="lb small" for="lg-name"><b>${esc(t("unameL"))}</b> <span class="sub">${esc(t("unameHint"))}</span></label><input id="lg-name" type="text" class="box" maxlength="30" autocomplete="nickname">`
+              + `<label class="lb small" for="lg-name"><b>${esc(t("unameL"))}</b></label><input id="lg-name" type="text" class="box" maxlength="30" autocomplete="nickname">`
               + `<label class="agree"><input type="checkbox" id="lg-agree"><span>${esc(t("agreeA"))}<a href="#terms" data-doc="terms">${esc(t("fTerms"))}</a>${esc(t("agreeB"))}<a href="#privacy" data-doc="privacy">${esc(t("fPrivacy"))}</a>${esc(t("agreeC"))}</span></label>`
               : pwField("pw-cur", "current-password", t("pwL"))}
       <button class="btn solid wide" type="submit" id="lg-send">${esc(su ? t("doSignup") : t("doLogin"))}</button>
@@ -1492,6 +1497,7 @@ function renderLogin(app, mode, inModal) {
   const msg = $("#lg-msg"), setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
   const done = () => { toast(t("loggedIn")); if (inModal) closeAuth(); else go("home"); };
   const agreed = () => !su || $("#lg-agree").checked;
+  if (su && S.pendingSignup && S.pendingSignup.email && Date.now() - S.pendingSignup.at < 3600e3) { renderSignupCode(app, S.pendingSignup.email, done); return; }
   bindPwUi(app, () => $("#lg-email").value);
   $("#lg-google").onclick = async () => {
     // Google のアカウント一覧を必ず出して選んでもらう（戻り先はこのサイトなので、Google の画面に Supabase のアドレスが出ない）
@@ -1519,7 +1525,7 @@ function renderLogin(app, mode, inModal) {
           setMsg(authErr(error), 1);
           if (/not confirmed/i.test(error.message || "")) {
             msg.insertAdjacentHTML("beforeend", ` <button type="button" class="btn sm" id="lg-resend">${esc(t("enterCode"))}</button>`);
-            $("#lg-resend").onclick = async () => { const r = await sb.auth.resend({ type: "signup", email: em }); if (r.error && !/after|seconds|rate/i.test(r.error.message || "")) return setMsg(authErr(r.error), 1); renderSignupCode(app, em, done); };
+            $("#lg-resend").onclick = async () => { const r = await sb.auth.resend({ type: "signup", email: em }); if (r.error && !/after|seconds|rate/i.test(r.error.message || "")) return setMsg(authErr(r.error), 1); S.pendingSignup = { email: em, at: Date.now() }; try { sessionStorage.setItem("kohyo.pendingSignup", JSON.stringify(S.pendingSignup)); } catch {} renderSignupCode(app, em, done); };
           }
           return;
         }
@@ -1538,6 +1544,7 @@ function renderLogin(app, mode, inModal) {
       $("#pw-new").value = $("#pw-new2").value = "";
       if (data && data.session) { done(); return; }
       // メールで届いた6桁の確認コードを入力してもらう
+      S.pendingSignup = { email: em, at: Date.now() }; try { sessionStorage.setItem("kohyo.pendingSignup", JSON.stringify(S.pendingSignup)); } catch {}
       renderSignupCode(app, em, done);
     } finally { S.busy = false; if (btn.isConnected) btn.disabled = false; }
   };
@@ -1570,16 +1577,18 @@ function renderSignupCode(app, email, done) {
   form.innerHTML = `<div class="codelead"><p></p><p>${esc(t("suCodeHow"))}</p><p>${esc(t("cCodeSpam"))}</p>${SIGNUP_LINK_FALLBACK ? `<p>${esc(t("suLinkAlt"))}</p>` : ""}</div>
     <label class="lb small" for="su-code"><b>${esc(t("cCodeL"))}</b></label>
     <div class="coderow"><input id="su-code" class="box codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" spellcheck="false"><button class="btn solid" type="submit" id="su-ok">${esc(t("cCodeBtn"))}</button></div>
-    <p class="small"><button type="button" class="linkbtn" id="su-resend"></button></p>
+    <p class="small coderow2"><button type="button" class="linkbtn" id="su-resend"></button><button type="button" class="linkbtn" id="su-restart">${esc(t("suRestart"))}</button></p>
     <div class="msg" id="su-msg" aria-live="polite"></div>`;
   const lead = form.querySelector(".codelead p"), em = document.createElement("b"); em.className = "nobr"; em.textContent = email;
-  lead.append(em, document.createTextNode(t("cCodeSentTail")));
+  em.style.display = "block"; lead.append(document.createTextNode(t("codeSentTo")), em);
   const inp = form.querySelector("#su-code"), msg = form.querySelector("#su-msg"), rs = form.querySelector("#su-resend");
   const setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
-  let sentAt = Date.now();
+  let sentAt = (S.pendingSignup && S.pendingSignup.email === email && S.pendingSignup.at) || Date.now();
   const tick = () => { if (!rs.isConnected) return; const left = Math.ceil((sentAt + 120e3 - Date.now()) / 1000); rs.disabled = left > 0; rs.textContent = left > 0 ? t("cResendIn", left) : t("cResend"); if (left > 0) setTimeout(tick, 1000); };
   tick();
-  rs.onclick = async () => { rs.disabled = true; const r = await sb.auth.resend({ type: "signup", email }); if (r.error) setMsg(authErr(r.error), 1); else { sentAt = Date.now(); setMsg(t("cResent")); } tick(); };
+  // 別のメールアドレスで登録し直すときだけ、最初の画面に戻る
+  form.querySelector("#su-restart").onclick = () => { S.pendingSignup = null; try { sessionStorage.removeItem("kohyo.pendingSignup"); } catch {} renderLogin(app, "signup", !!app.closest(".authm")); };
+  rs.onclick = async () => { rs.disabled = true; const r = await sb.auth.resend({ type: "signup", email }); if (r.error) setMsg(authErr(r.error), 1); else { sentAt = Date.now(); if (S.pendingSignup) { S.pendingSignup.at = sentAt; try { sessionStorage.setItem("kohyo.pendingSignup", JSON.stringify(S.pendingSignup)); } catch {} } setMsg(t("cResent")); } tick(); };
   inp.oninput = () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 6); if (inp.value.length === 6) form.requestSubmit(); };
   inp.focus({ preventScroll: true });
   form.onsubmit = async e => {
@@ -1589,6 +1598,7 @@ function renderSignupCode(app, email, done) {
     const { error } = await sb.auth.verifyOtp({ email, token: inp.value, type: "signup" });
     S.busy = false; form.querySelector("#su-ok").disabled = false;
     if (error) { inp.select(); return setMsg(authErr(error), 1); }
+    S.pendingSignup = null; try { sessionStorage.removeItem("kohyo.pendingSignup"); } catch {}
     done();
   };
 }
@@ -1754,7 +1764,7 @@ function renderClaimCode(app, head, c) {
   </form></section>`;
   // メールアドレスは途中で折り返さないよう、1つのまとまりとして入れる
   const lead = $("#cc-lead"), em = document.createElement("b"); em.className = "nobr"; em.textContent = c.email;
-  lead.append(em, document.createTextNode(t(c.sending ? "cCodeSending" : "cCodeSentTail")));
+  em.style.display = "block"; lead.append(document.createTextNode(t(c.sending ? "codeSendingTo" : "codeSentTo")), em);
   const inp = $("#cc-code"), msg = $("#cc-msg"), rs = $("#cc-resend"), setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
   inp.oninput = () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 6); if (inp.value.length === 6 && c.id) $("#ccf").requestSubmit(); };
   inp.focus({ preventScroll: true });

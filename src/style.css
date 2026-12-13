@@ -698,3 +698,6 @@ p.note{width:fit-content;min-width:min(240px,100%);max-width:min(420px,100%);min
 .viewer .vnote{margin:0;color:var(--paper);font-size:15px}
 /* 新規登録：パスワードの条件は横に並べて、ポップアップを短くする */
 .authm .pwrules{flex-direction:row;flex-wrap:wrap;gap:0 14px;font-size:14px}
+/* 日本語の文章：言葉の区切りで改行しつつ、行の右端は枠にそろえる（どのブラウザでも同じ） */
+html:lang(ja) p, html:lang(ja) li, html:lang(ja) .notice, html:lang(ja) .faclead{text-align:justify;text-justify:inter-character}
+.coderow2{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0}
