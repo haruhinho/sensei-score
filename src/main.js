@@ -179,6 +179,7 @@ function render() {
   }[r.v];
   fn(app, r.id);
   applyScroll();
+  focusPostLater();
 }
 // データが届いたときの描き直し（入力中の画面は書き換えない）
 function rerenderSafe() {
@@ -473,7 +474,7 @@ function drawRevs(p, rs) {
   const replies = need("replies:" + p.id, () => L.replies(p.id)) || {};
   const canReply = (myVerified() || []).includes?.(p.id);
   el.innerHTML = list.length ? list.map(r => `
-    <article class="rev">
+    <article class="rev" data-post="${esc(r.id)}">
       <div class="sc"><div><small>${esc(t("ov"))}</small><span class="sq ${cls(r.q)}">${r.q.toFixed(1)}</span></div><div><small>${esc(t("diff"))}</small><span class="sq plain">${r.d.toFixed(1)}</span></div></div>
       <div class="bd">
         <div class="l1"><span class="course">${esc(cName(r.course))}</span><span class="date">${fmtDate(r.at)}${r.edited ? `<span class="edited">${esc(t("editedMark"))}</span>` : ""}</span></div>
@@ -888,7 +889,7 @@ function renderSchool(app, uid) {
   <section>
     <div class="tabs"><button aria-selected="true">${esc(t("schoolRevs"))} ${n}</button></div>
     <div>${rows.map(r => `
-      <article class="srev">
+      <article class="srev" data-post="${esc(r.id)}">
         <div><span class="sq ${cls(rowAvg(r))}">${rowAvg(r).toFixed(1)}</span></div>
         <div class="bd">
           <div class="cats">${SCATS.map(c => `<span><small>${esc(scatL(c))}</small><b>${r.s[c[0]]}</b></span>`).join("")}</div>
@@ -982,7 +983,7 @@ function drawExams(p, list) {
   if (list === undefined) { el.innerHTML = LOADING(); return; }
   if (isErr(list)) { el.innerHTML = LOADFAIL(); return; }
   el.innerHTML = `${list.length ? list.map((x, i) => `
-    <article class="ex">
+    <article class="ex" data-post="${esc(x.id)}">
       <div><div class="t">${esc(examTitle(x))}</div><div class="m"><span>${esc(cName(x.course))}</span><span>${esc(examSummary(x))}</span><span>${esc(t("sharedOn", fmtDate(x.created_at)))}${x.edited_at ? `<span class="edited">${esc(t("editedMark"))}</span>` : ""}</span></div></div>
       <div class="exbtns"><button class="lnkbtn" data-open="${i}">${esc(t("view"))}</button><button class="lnkbtn" data-dl="${i}">${esc(t("download"))}</button></div>
       ${x.memo ? trP(x.id, x.memo, "note") : ""}
@@ -2292,8 +2293,8 @@ async function loadAdmin() {
   const ids = k => [...new Set(rep.data.filter(r => r.kind === k).map(r => r.target_id))];
   const get = async (tb, cols, list) => (list.length ? (await sb.from(tb).select(cols).in("id", list)).data || [] : []);
   const [tr, ts, te] = await Promise.all([
-    get("reviews", "id,professor_id,course,body,status,user_id", ids("review")), get("school_ratings", "id,university_id,body,status,user_id", ids("school")),
-    get("exams", "id,professor_id,course,memo,status,user_id", ids("exam")),
+    get("reviews", "id,professor_id,course,body,status,user_id,created_at", ids("review")), get("school_ratings", "id,university_id,body,status,user_id,created_at", ids("school")),
+    get("exams", "id,professor_id,course,memo,status,user_id,created_at", ids("exam")),
   ]);
   // 通報された投稿を書いた人（名前とメールアドレス。管理者だけが見られる）
   const uids = [...new Set([...tr, ...ts, ...te].map(r => r.user_id).concat(lg.data.map(l => l.author_id)).filter(Boolean))], users = {};
@@ -2306,9 +2307,9 @@ async function loadAdmin() {
   if (eids.length) ((await sb.from("post_edits").select("target_id,before,created_at").in("target_id", eids).order("created_at", { ascending: false })).data || []).forEach(e => (edits[e.target_id] || (edits[e.target_id] = [])).push(e));
   const nm = pid => (names[pid] ? pName(names[pid]) : "");
   const targets = {};
-  tr.forEach(r => (targets["review|" + r.id] = { text: r.body, title: `${nm(r.professor_id)}　${r.course}`, href: "#p." + r.professor_id, hidden: r.status === "hidden", table: "reviews", author: r.user_id }));
-  ts.forEach(r => (targets["school|" + r.id] = { text: r.body || "", title: uName(uniById(r.university_id)), href: "#school." + r.university_id, hidden: r.status === "hidden", table: "school_ratings", author: r.user_id }));
-  te.forEach(r => (targets["exam|" + r.id] = { text: r.memo || "", title: `${nm(r.professor_id)}　${r.course}`, href: "#p." + r.professor_id, hidden: r.status === "hidden", table: "exams", author: r.user_id }));
+  tr.forEach(r => (targets["review|" + r.id] = { text: r.body, title: `${nm(r.professor_id)}　${r.course}`, href: "#p." + r.professor_id, hidden: r.status === "hidden", table: "reviews", author: r.user_id, at: r.created_at }));
+  ts.forEach(r => (targets["school|" + r.id] = { text: r.body || "", title: uName(uniById(r.university_id)), href: "#school." + r.university_id, hidden: r.status === "hidden", table: "school_ratings", author: r.user_id, at: r.created_at }));
+  te.forEach(r => (targets["exam|" + r.id] = { text: r.memo || "", title: `${nm(r.professor_id)}　${r.course}`, href: "#p." + r.professor_id, hidden: r.status === "hidden", table: "exams", author: r.user_id, at: r.created_at }));
   const hidden = [
     ...hp.data.map(p => ({ id: p.id, kind: "prof", table: "professors", title: `${pName({ name: p.name || "", en: p.name_en || "" })}（${uName(uniById(p.university_id))} ${p.dept || ""}）`, text: "", href: "#p." + p.id })),
     ...hr.data.map(r => ({ id: r.id, kind: "review", table: "reviews", title: `${nm(r.professor_id)}　${r.course}`, text: r.body || "", href: "#p." + r.professor_id })),
@@ -2348,6 +2349,12 @@ function renderAdmin(app) {
   const R = t("reasons"), K = { review: t("kindReview"), school: t("kindSchool"), exam: t("kindExam"), reply: t("replyFrom"), prof: t("adminProfPage") };
   const RO = t("roles"), SC = t("scopes"), ST = { pending: t("stPending"), approved: t("stApproved"), rejected: t("stRejected") };
   const AC = { hidden: t("acHidden"), deleted: t("acDeleted"), kept: t("acKept"), restored: t("acRestored"), done: t("acDone"), reopened: t("acReopened") };
+  // どの投稿か：投稿日と、公開中なら「この投稿を開く」（ページを開いて、その投稿の位置に移って目立たせる）
+  const postRef = (g, tg) => {
+    if (!tg) return esc(t("stGone"));
+    const when = tg.at ? esc(t("admPostedOn", fmtDT(tg.at))) : "";
+    return `${when}${tg.hidden ? "" : `　<a href="${tg.href}" data-jump="${esc(g.kind)}|${esc(g.id)}">${esc(t("admOpenPost"))}</a>`}`;
+  };
   const who = uid => { const u = uid && d.users[uid]; return u ? `${esc(u.name || t("admNoName"))}　<span class="sel sub">${esc(u.email || "")}</span>` : esc(t("admAuthorGone")); };
   S.admTab = S.admTab || {}; S.admF = S.admF || {};
   const tabOf = k => (S.admTab[k] || "open");
@@ -2386,7 +2393,7 @@ function renderAdmin(app) {
     const tg = d.targets[g.kind + "|" + g.id], lg = logOf(g.kind, g.id), snap = lg.find(l => l.title) || lg[0];
     const author = tg ? tg.author : (lg.find(l => l.author_id) || {}).author_id;
     const state = !tg ? t("stGone") : tg.hidden ? t("stHiddenNow") : t("stShownNow");
-    const rows = [[t("admState"), `<span class="mk2 ${!tg || tg.hidden ? "warn" : "ok"}">${esc(state)}</span>`], [t("admAuthor"), who(author)],
+    const rows = [[t("admState"), `<span class="mk2 ${!tg || tg.hidden ? "warn" : "ok"}">${esc(state)}</span>`], [t("admPost"), postRef(g, tg)], [t("admAuthor"), who(author)],
       ...g.list.slice().sort((a, b) => (a.created_at < b.created_at ? -1 : 1)).map(r => [fmtDT(r.created_at), esc((r.reasons || [r.reason]).map(k => R[k] || k).join("・")) + (r.note ? `<br>${esc(str(r.note, 200))}` : "")]),
       ...(lg.length ? [[t("admHistory"), history(lg)]] : []),
       ...(d.edits[g.id] || []).map(e => [t("admBefore", fmtDT(e.created_at)), esc([e.before.course, e.before.body || e.before.memo || ""].filter(Boolean).join("　"))])];
@@ -2495,7 +2502,31 @@ function renderAdmin(app) {
     await sb.from("admin_log").insert({ kind: "removal", target_id: id, action: st === "done" ? "done" : "reopened", title: String(rq ? rq.target || "" : "").slice(0, 300) });
     invalidate("admin"); render();
   }));
+  app.querySelectorAll("[data-jump]").forEach(a => (a.onclick = () => {
+    const [kind, id] = a.dataset.jump.split("|");
+    S.focusPost = id; if (kind === "exam") S.profTab = "exam"; else if (kind === "review") { S.profTab = "rev"; S.profCourse = ""; }
+  }));
   setupImport(); setupProfImport(); setupUniEnImport(); setupAdminSearch();
+}
+/* 管理画面の「この投稿を開く」：ページが描かれたら、その投稿まで移って枠で目立たせる（見つからなければ知らせる） */
+function focusPostLater() {
+  // 描き直されても、しばらくは目立たせたままにする（データが後から届いて画面が作り直されるため）
+  const hl = S.focusHL;
+  if (hl && Date.now() < hl.until) setTimeout(() => { const el = [...document.querySelectorAll("[data-post]")].find(x => x.dataset.post === hl.id); if (el) { el.classList.add("focuspost"); if (Date.now() < hl.until - 4000) el.scrollIntoView({ block: "center" }); } }, 0);
+  const id = S.focusPost; if (!id) return;
+  let n = 0;
+  const f = () => {
+    if (S.focusPost !== id) return;
+    const el = [...document.querySelectorAll("[data-post]")].find(x => x.dataset.post === id);
+    if (el) {
+      S.focusPost = null; S.focusHL = { id, until: Date.now() + 6000 };
+      el.scrollIntoView({ block: "center" }); el.classList.add("focuspost");
+      setTimeout(() => document.querySelectorAll(".focuspost").forEach(x => x.classList.remove("focuspost")), 6000);
+      return;
+    }
+    if (++n < 40) setTimeout(f, 150); else { S.focusPost = null; toast(t("admPostNotFound")); }
+  };
+  setTimeout(f, 100);
 }
 /* 管理者：全大学の先生を名前（日本語・ふりがな・英語）で探す。非表示の先生も出す */
 function setupAdminSearch() {

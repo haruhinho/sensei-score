@@ -744,3 +744,7 @@ p.note{width:fit-content;min-width:min(240px,100%);max-width:min(420px,100%);min
 #np-form{display:flex;flex-direction:column;gap:10px}
 .authm #np-form{gap:7px}
 .authm #np-form .lb{margin-top:2px}
+
+/* 管理画面から開いた投稿を目立たせる */
+.focuspost{outline:3px solid var(--warn, #d97706);outline-offset:6px;transition:outline-color .6s}
+.authm #np-form #np-send{margin-top:8px}

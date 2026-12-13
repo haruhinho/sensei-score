@@ -743,5 +743,7 @@ Object.assign(T.en, {
   eCodeFail:"We couldn't check the code. Please try again later.",
   eRecoveryLost:"Your code confirmation has expired. Press “Back to log in” and send a new code.",
 });
+Object.assign(T.ja, { admPost:"通報された投稿", admPostedOn:d=>`${d} に投稿`, admOpenPost:"この投稿を開く", admPostNotFound:"ページの中で、その投稿が見つかりませんでした。" });
+Object.assign(T.en, { admPost:"Reported post", admPostedOn:d=>`Posted ${d}`, admOpenPost:"Open this post", admPostNotFound:"Couldn't find that post on the page." });
 export const TERMS_VERSION="2026-10-20";
 export { T, LEGAL, PREFS, ENACTED };
