@@ -119,7 +119,7 @@ export function localCheck(text, lang) {
 }
 
 // 投稿のAIチェック。日本語・英語どちらの投稿も審査し、理由は画面の言語で返す
-export async function moderate(env, { context, text, maxLen, lang }) {
+export async function moderate(env, { context, text, maxLen, lang, loose }) {
   const local = localCheck(text, lang);
   if (local.length) return { verdict: "local", reasons: local, suggestion: "" };
   const prompt = `You moderate a Japanese university review site. Review this post (${context}). It may be written in Japanese or English.
@@ -129,7 +129,7 @@ Not allowed:
 3. Discriminatory language
 4. Personal information (email, phone number, address, social media accounts, real names of students or staff)
 5. Stating crimes, harassment or misconduct as fact (these belong with the university's support office)
-6. Content unrelated to ${context}
+${loose ? "6. Spam, advertising, or content clearly about something other than university study (short, brief or casual notes such as \"for reference\" are fine)" : `6. Content unrelated to ${context}`}
 Frank, specific criticism of teaching, workload or grading IS allowed.
 Verdicts:
 - "ok": fine as is

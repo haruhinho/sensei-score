@@ -665,5 +665,19 @@ Object.assign(T.en, { edit:"Edit", editedMark:"Edited", editedT:"Saved your chan
   editLockedRep:"This post has been reported and is under review. You can edit it after the review.", editLockedHidden:"This post is hidden and cannot be edited." });
 Object.assign(T.ja, { admBefore:d=>`編集前（${d}に編集）` });
 Object.assign(T.en, { admBefore:d=>`Before edit (${d})` });
+Object.assign(T.ja, { pdfFail:"PDFを表示できませんでした。「ダウンロード」から開いてください。", officeNote:"Word・PowerPoint・Excel のファイルは、画面では表示できません。「ダウンロード」を押して開いてください。" });
+Object.assign(T.en, { pdfFail:"Could not show the PDF. Use “Download” to open it.", officeNote:"Word, PowerPoint and Excel files can’t be shown here. Use “Download” to open them." });
+Object.assign(T.ja, { unameL:"ユーザー名", unameHint:"ほかの人と同じでもかまいません", eUname:"ユーザー名を入力してください。", enterCode:"確認コードを入力する",
+  suCodeHow:"メールに書かれた6桁のコードを入力すると、登録が完了します。", eCodeExpired:"確認コードの有効期限が切れました。「コードを再送する」を押してください。", eCodeWrong:"確認コードが違います。メールに書かれた6桁の数字を入力してください。",
+  ePwSame:"今のパスワードと同じです。別のパスワードにしてください。",
+  nameNeedT:"ユーザー名を登録してください", nameNeedL:"サイトの右上などに表示される名前です。ほかの人と同じでもかまいません。あとからマイページで変えられます。", nameSave:"登録する" });
+Object.assign(T.en, { unameL:"User name", unameHint:"Doesn’t need to be unique", eUname:"Enter a user name.", enterCode:"Enter the code",
+  suCodeHow:"Enter the 6-digit code from the email to finish signing up.", eCodeExpired:"The code has expired. Press “Resend code”.", eCodeWrong:"That code is not correct. Enter the 6 digits from the email.",
+  ePwSame:"This is the same as your current password. Choose a different one.",
+  nameNeedT:"Set your user name", nameNeedL:"This name is shown at the top right and elsewhere. It doesn’t need to be unique, and you can change it later on My page.", nameSave:"Save" });
+Object.assign(T.ja, { nameSaved:"ユーザー名を登録しました" });
+Object.assign(T.en, { nameSaved:"User name saved" });
+Object.assign(T.ja, { suLinkAlt:"コードではなく「Confirm email address」というリンクだけのメールが届いた場合は、そのリンクを開くと登録が完了します。" });
+Object.assign(T.en, { suLinkAlt:"If the email has only a “Confirm email address” link instead of a code, open that link to finish signing up." });
 export const TERMS_VERSION="2026-10-20";
 export { T, LEGAL, PREFS, ENACTED };

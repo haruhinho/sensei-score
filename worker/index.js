@@ -26,6 +26,8 @@ const CSP = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data: blob: https://*.supabase.co",
+  // 過去問・資料のPDFを、画面の中でそのまま表示する（読み込んだファイルを blob: として枠に出す）
+  "frame-src 'self' blob:",
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.pwnedpasswords.com",
   "frame-ancestors 'none'", "base-uri 'self'", "object-src 'none'", "form-action 'self'",
 ].join("; ");

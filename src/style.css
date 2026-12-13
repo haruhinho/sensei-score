@@ -694,3 +694,7 @@ p.note{width:fit-content;min-width:min(240px,100%);max-width:min(420px,100%);min
 @media (max-width:640px){.adc-d{grid-template-columns:1fr}.adc-d dt{margin-top:4px}}
 .edited{margin-left:8px;font-size:13px;color:var(--sub);font-weight:400}
 .del.edl{color:var(--ink)}
+.viewer .pdfv{width:100%;height:min(80vh,900px);border:0;background:#fff}
+.viewer .vnote{margin:0;color:var(--paper);font-size:15px}
+/* 新規登録：パスワードの条件は横に並べて、ポップアップを短くする */
+.authm .pwrules{flex-direction:row;flex-wrap:wrap;gap:0 14px;font-size:14px}

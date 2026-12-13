@@ -147,6 +147,8 @@ function renderAuth() {
    =================================================================== */
 function render() {
   const r = route(), app = $("#app");
+  // ユーザー名がまだない人（メールアドレスで登録した人など）には、最初に登録してもらう
+  if (S.AUTH === "in" && S.ME && !S.ME.hasName && !MODALS.length) setTimeout(askName, 0);
   // トップは「#home」付きでも、何も付かないアドレス（/）にそろえる
   if (r.v === "home" && /^#(home)?$/.test(location.hash)) { try { history.replaceState(history.state, "", location.pathname + location.search); } catch {} }
   if (!configured) { app.innerHTML = `<div class="notice"><b>Supabase is not configured.</b> Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.</div>`; return; }
@@ -435,7 +437,7 @@ function renderProf(app, pid) {
       ${alt ? `<div class="altname">${esc(alt)}</div>` : ""}
       <p class="pmeta">${p.dept ? `<a href="#dept.${esc(u.id)}~${encodeURIComponent(p.dept)}" title="${esc(t("deptListOf", dName(p.dept, p.uni)))}">${esc(dName(p.dept, p.uni))}</a>` : esc(t("deptUnset"))}　<a href="#school.${esc(u.id)}" title="${esc(t("schoolEvalOf", uName(u)))}">${esc(uName(u))}</a></p>
       ${s.n ? `<div class="figs"><div><b>${s.again != null ? s.again + "%" : "—"}</b><span>${esc(t("again"))}</span></div><div><b>${s.d.toFixed(1)}</b><span>${esc(t("diff5"))}</span></div></div>` : ""}
-      <div class="row" style="margin-top:20px">${S.AUTH === "in" ? `<a class="btn solid ratebtn" href="#rate.${esc(pid)}">${esc(t("rateThis"))}</a>` : `<div class="notice">${esc(t("needLoginRate"))}${loginLink()}</div>`}</div>
+      <div class="row" style="margin-top:20px">${S.AUTH === "in" ? `<a class="btn solid ratebtn" href="#rate.${esc(pid)}">${esc(t("rateThis"))}</a><a class="btn" href="#exam.${esc(pid)}">${esc(t("shareExam"))}</a>` : `<div class="notice">${esc(t("needLoginRate"))}${loginLink()}</div>`}</div>
       ${S.ISADMIN ? `<div class="row" style="margin-top:14px">${p.hidden ? `<span class="mark warn">${esc(t("profHiddenNote"))}</span>${adminHide("professors", p.id, null, true)}` : adminHide("professors", p.id, t("adminHidePage"))}</div>` : ""}
       <a class="rmlink" href="#removal.${esc(pid)}">${esc(t("removalFromProf"))}</a>
     </div>
@@ -978,8 +980,7 @@ function drawExams(p, list) {
   if (S.AUTH !== "in") { el.innerHTML = `<div class="notice" style="margin-top:16px"><b>${esc(t("examLoginOnly"))}</b>${loginLink()}</div>`; return; }
   if (list === undefined) { el.innerHTML = LOADING(); return; }
   if (isErr(list)) { el.innerHTML = LOADFAIL(); return; }
-  el.innerHTML = `<p class="examwarn">${esc(t("examWarn"))}</p><div class="tabbar exbar"><a class="btn sm solid" href="#exam.${esc(p.id)}">${esc(t("shareExam"))}</a></div>
-  ${list.length ? list.map((x, i) => `
+  el.innerHTML = `${list.length ? list.map((x, i) => `
     <article class="ex">
       <div><div class="t">${esc(examTitle(x))}</div><div class="m"><span>${esc(cName(x.course))}</span><span>${esc(examSummary(x))}</span><span>${esc(t("sharedOn", fmtDate(x.created_at)))}${x.edited_at ? `<span class="edited">${esc(t("editedMark"))}</span>` : ""}</span></div></div>
       <div class="exbtns"><button class="lnkbtn" data-open="${i}">${esc(t("view"))}</button><button class="lnkbtn" data-dl="${i}">${esc(t("download"))}</button></div>
@@ -1011,10 +1012,19 @@ function openExam(x) {
       const cap = document.createElement("figcaption");
       const nm = document.createElement("span"); nm.textContent = f.ext === "jpg" ? t("pageN", i + 1) : `${extLabel(f.ext)}　${dlName(x, f, i)}`;
       cap.appendChild(nm);
-      if (f.ext === "pdf") { const o = document.createElement("a"); o.className = "lnkbtn"; o.href = f.url; o.target = "_blank"; o.rel = "noopener"; o.textContent = t("openNew"); cap.appendChild(o); }
       if (dl[i] && dl[i].url) { const a = document.createElement("a"); a.className = "lnkbtn"; a.href = dl[i].url; a.rel = "noopener"; a.textContent = t("download"); cap.appendChild(a); }
       fig.appendChild(cap);
       if (f.ext === "jpg") { const im = new Image(); im.alt = t("pageN", i + 1); im.src = f.url; fig.appendChild(im); }
+      // PDFは画面の中にそのまま表示する（ファイルを読み込んでから枠に出す）
+      else if (f.ext === "pdf") {
+        const fr = document.createElement("iframe"); fr.className = "pdfv"; fr.title = dlName(x, f, i); fig.appendChild(fr);
+        fetch(f.url).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(buf => {
+          const u = URL.createObjectURL(new Blob([buf], { type: "application/pdf" })); fr.src = u;
+          const stop = new MutationObserver(() => { if (!v.isConnected) { URL.revokeObjectURL(u); stop.disconnect(); } }); stop.observe(document.body, { childList: true });
+        }).catch(() => { fr.replaceWith(Object.assign(document.createElement("p"), { className: "vnote", textContent: t("pdfFail") })); });
+      }
+      // Word・PowerPoint・Excel はブラウザで表示できないので、ダウンロードして開いてもらう
+      else { const nt = document.createElement("p"); nt.className = "vnote"; nt.textContent = t("officeNote"); fig.appendChild(nt); }
       box.appendChild(fig);
     });
   })();
@@ -1142,14 +1152,14 @@ function modal(inner, klass) {
     // ×などで閉じたときは、開いたときに足した履歴を1つ戻しておく（別の画面へ移った場合はそのまま）
     if (fromPop !== true) setTimeout(() => { if (history.state && history.state.modalId === mid) { ignorePop++; history.back(); } }, 0);
   };
-  v.addEventListener("click", e => { if (e.target === v || e.target.closest("[data-close]")) close(); });
+  v.addEventListener("click", e => { if (v.dataset.req) return; if (e.target === v || e.target.closest("[data-close]")) close(); });
   v.close = close;
   return v;
 }
-document.addEventListener("keydown", e => { if (e.key === "Escape" && MODALS.length) MODALS[MODALS.length - 1].close(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && MODALS.length && !MODALS[MODALS.length - 1].dataset.req) MODALS[MODALS.length - 1].close(); });
 window.addEventListener("popstate", e => {
   if (ignorePop) { ignorePop--; return; }
-  if (MODALS.length) { MODALS[MODALS.length - 1].close(true); return; }
+  if (MODALS.length) { const top = MODALS[MODALS.length - 1]; if (top.dataset.req) { try { history.pushState({ ...(history.state || {}), modalId: top._mid }, ""); } catch {} return; } top.close(true); return; }
   if (S.claimStep && route().v === "faculty") { S.claimStep = false; render(); return; }
   // ポップアップを閉じたあとに残った履歴は、飛ばす
   if (e.state && e.state.modalId) { ignorePop++; history.back(); }
@@ -1377,9 +1387,11 @@ const authErr = (error, su) => {
   if (m.includes("invalid login credentials")) return t("eLogin");
   if (m.includes("email not confirmed")) return t("eNotConfirmed");
   if (m.includes("already registered") || m.includes("already been registered")) return t("eRegistered");
+  if (error && error.code === "same_password" || (m.includes("different from the old") || (m.includes("same") && m.includes("password")))) return t("ePwSame");
+  if (error && error.code === "otp_expired" || m.includes("expired")) return t("eCodeExpired");
+  if (m.includes("token") && (m.includes("invalid") || m.includes("not found"))) return t("eCodeWrong");
   if (m.includes("weak") || m.includes("pwned") || m.includes("leaked")) return t("ePwLeak");
-  if (m.includes("password should")) return t("ePw_pwLen");
-  if (m.includes("same") && m.includes("password")) return t("ePwSame");
+  if (m.includes("password should be at least") || m.includes("password is too short")) return t("ePw_pwLen");
   return su ? t("authFailS") : t("authFail");
 };
 
@@ -1463,15 +1475,15 @@ function renderLogin(app, mode, inModal) {
     ${inModal ? `<h2 class="authh">${esc(t("brand"))}</h2>` : ""}
     <div class="tabs" role="tablist"><a role="tab" href="#login" aria-selected="${!su}">${esc(t("loginTitle"))}</a><a role="tab" href="#signup" aria-selected="${su}">${esc(t("signupTitle"))}</a></div>
     ${note ? `<div class="notice"><b>${esc(note)}</b></div>` : ""}
-    ${su ? `<label class="agree"><input type="checkbox" id="lg-agree"><span>${esc(t("agreeA"))}<a href="#terms" data-doc="terms">${esc(t("fTerms"))}</a>${esc(t("agreeB"))}<a href="#privacy" data-doc="privacy">${esc(t("fPrivacy"))}</a>${esc(t("agreeC"))}</span></label>`
-      // ログインでは同意の行は要らないが、同じ高さの空きを置いて、ボタンや入力欄の位置を新規登録とそろえる
-      : `<div class="agree agree-sp" aria-hidden="true"><input type="checkbox" tabindex="-1" disabled><span>${esc(t("agreeA"))}${esc(t("fTerms"))}${esc(t("agreeB"))}${esc(t("fPrivacy"))}${esc(t("agreeC"))}</span></div>`}
     <button type="button" class="btn wide gbtn" id="lg-google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.8 6C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg><span>${esc(t("google"))}</span></button>
     <div class="or"><span>${esc(t("or"))}</span></div>
     <form id="lg-form" novalidate>
       <label class="lb small" for="lg-email"><b>${esc(t("emailL"))}</b></label>
       <input id="lg-email" type="email" autocomplete="${su ? "email" : "username"}" class="box" maxlength="120" spellcheck="false" autocapitalize="off">
-            ${su ? pwField("pw-new", "new-password", t("pwL")) + pwRuleList() + pwField("pw-new2", "new-password", t("pw2L")) : pwField("pw-cur", "current-password", t("pwL"))}
+            ${su ? pwField("pw-new", "new-password", t("pwL")) + pwRuleList() + pwField("pw-new2", "new-password", t("pw2L"))
+              + `<label class="lb small" for="lg-name"><b>${esc(t("unameL"))}</b> <span class="sub">${esc(t("unameHint"))}</span></label><input id="lg-name" type="text" class="box" maxlength="30" autocomplete="nickname">`
+              + `<label class="agree"><input type="checkbox" id="lg-agree"><span>${esc(t("agreeA"))}<a href="#terms" data-doc="terms">${esc(t("fTerms"))}</a>${esc(t("agreeB"))}<a href="#privacy" data-doc="privacy">${esc(t("fPrivacy"))}</a>${esc(t("agreeC"))}</span></label>`
+              : pwField("pw-cur", "current-password", t("pwL"))}
       <button class="btn solid wide" type="submit" id="lg-send">${esc(su ? t("doSignup") : t("doLogin"))}</button>
       ${su ? `<p class="small sub">${esc(t("signupNote"))}</p>` : `<p class="small"><a href="#reset">${esc(t("forgotPw"))}</a></p>`}
       <div class="msg" id="lg-msg" aria-live="polite"></div>
@@ -1482,8 +1494,6 @@ function renderLogin(app, mode, inModal) {
   const agreed = () => !su || $("#lg-agree").checked;
   bindPwUi(app, () => $("#lg-email").value);
   $("#lg-google").onclick = async () => {
-    if (!agreed()) return setMsg(t("eAgreeS"), 1);
-    if (su) try { sessionStorage.setItem("kohyo.agreed", TERMS_VERSION); } catch {}
     // Google のアカウント一覧を必ず出して選んでもらう（戻り先はこのサイトなので、Google の画面に Supabase のアドレスが出ない）
     if (GOOGLE_CLIENT_ID && window.crypto && crypto.subtle) return startGoogleSelect();
     const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: "select_account" } } });
@@ -1494,7 +1504,10 @@ function renderLogin(app, mode, inModal) {
     if (S.busy) return;
     const em = $("#lg-email").value.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return setMsg(t("eEmail"), 1);
-    if (!agreed()) return setMsg(t("eAgreeS"), 1);
+    if (su) {
+      if (!$("#lg-name").value.trim()) return setMsg(t("eUname"), 1);
+      if (!agreed()) return setMsg(t("eAgreeS"), 1);
+    }
     const btn = $("#lg-send"); S.busy = true; btn.disabled = true;
     try {
       if (!su) {
@@ -1505,8 +1518,8 @@ function renderLogin(app, mode, inModal) {
         if (error) {
           setMsg(authErr(error), 1);
           if (/not confirmed/i.test(error.message || "")) {
-            msg.insertAdjacentHTML("beforeend", ` <button type="button" class="btn sm" id="lg-resend">${esc(t("resendConfirm"))}</button>`);
-            $("#lg-resend").onclick = async () => { const r = await sb.auth.resend({ type: "signup", email: em, options: { emailRedirectTo: location.origin + location.pathname } }); setMsg(r.error ? authErr(r.error) : t("confirmResent"), !!r.error); };
+            msg.insertAdjacentHTML("beforeend", ` <button type="button" class="btn sm" id="lg-resend">${esc(t("enterCode"))}</button>`);
+            $("#lg-resend").onclick = async () => { const r = await sb.auth.resend({ type: "signup", email: em }); if (r.error && !/after|seconds|rate/i.test(r.error.message || "")) return setMsg(authErr(r.error), 1); renderSignupCode(app, em, done); };
           }
           return;
         }
@@ -1517,14 +1530,66 @@ function renderLogin(app, mode, inModal) {
       const pw = $("#pw-new").value, pw2 = $("#pw-new2").value;
       if (!(await checkNewPw(pw, pw2, em, setMsg))) return;
       try { localStorage.setItem("kohyo.agreed", TERMS_VERSION); } catch {}
-      const { data, error } = await sb.auth.signUp({ email: em, password: pw, options: { emailRedirectTo: location.origin + location.pathname } });
+      const uname = $("#lg-name").value.trim().slice(0, 30);
+      const { data, error } = await sb.auth.signUp({ email: em, password: pw, options: { emailRedirectTo: location.origin + location.pathname, data: { display_name: uname } } });
       if (error) return setMsg(authErr(error, 1), 1);
       // すでに登録済みのアドレスでは、登録済みかどうかを外に漏らさないよう、Supabase は空の結果を返す
       if (data && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) return setMsg(t("eRegistered"), 1);
       $("#pw-new").value = $("#pw-new2").value = "";
       if (data && data.session) { done(); return; }
-      app.querySelector("#lg-form").innerHTML = `<div class="notice"><b>${esc(t("confirmSent"))}</b><p class="small">${esc(t("confirmSentNote", em))}</p></div>`;
+      // メールで届いた6桁の確認コードを入力してもらう
+      renderSignupCode(app, em, done);
     } finally { S.busy = false; if (btn.isConnected) btn.disabled = false; }
+  };
+}
+/* ユーザー名の登録（必須）。×や外側では閉じない */
+function askName() {
+  if (!S.ME || S.ME.hasName || MODALS.some(m => m.dataset.req)) return;
+  const v = modal(`<form class="mbox cf" novalidate><h2>${esc(t("nameNeedT"))}</h2><p class="small">${esc(t("nameNeedL"))}</p>
+    <label class="lb small" for="nm-in"><b>${esc(t("unameL"))}</b></label><input id="nm-in" class="box" maxlength="30" autocomplete="nickname">
+    <div class="row"><button class="btn solid" type="submit">${esc(t("nameSave"))}</button><span class="msg" id="nm-msg"></span></div></form>`);
+  v.dataset.req = "1";
+  const inp = v.querySelector("#nm-in"); inp.focus();
+  v.querySelector("form").onsubmit = async e => {
+    e.preventDefault();
+    const name = inp.value.replace(/\s+/g, " ").trim();
+    const msg = v.querySelector("#nm-msg");
+    if (!name || [...name].length > 30) { msg.textContent = t("eUname"); msg.classList.add("ng"); return; }
+    const { error } = await sb.auth.updateUser({ data: { display_name: name } });
+    if (error) { msg.textContent = t("reportFail"); msg.classList.add("ng"); return; }
+    S.ME.name = name; S.ME.hasName = true; v.dataset.req = ""; v.close(); toast(t("nameSaved")); renderAuth(); render();
+  };
+}
+const SIGNUP_LINK_FALLBACK = true;
+/* 新規登録：メールで届いた6桁の確認コードを入力して、登録を完了する */
+function renderSignupCode(app, email, done) {
+  const form = app.querySelector("#lg-form"); if (!form) return;
+  // コードの入力中は、Googleのボタンなどは隠して入力に集中できるようにする
+  app.querySelectorAll("#lg-google, .auth-card .or").forEach(x => (x.hidden = true));
+  // メールの文面を確認コード入りに切り替えるまでのあいだは、リンクだけのメールが届くことがあるので、その場合の案内も出す
+  form.innerHTML = `<div class="codelead"><p></p><p>${esc(t("suCodeHow"))}</p><p>${esc(t("cCodeSpam"))}</p>${SIGNUP_LINK_FALLBACK ? `<p>${esc(t("suLinkAlt"))}</p>` : ""}</div>
+    <label class="lb small" for="su-code"><b>${esc(t("cCodeL"))}</b></label>
+    <div class="coderow"><input id="su-code" class="box codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" spellcheck="false"><button class="btn solid" type="submit" id="su-ok">${esc(t("cCodeBtn"))}</button></div>
+    <p class="small"><button type="button" class="linkbtn" id="su-resend"></button></p>
+    <div class="msg" id="su-msg" aria-live="polite"></div>`;
+  const lead = form.querySelector(".codelead p"), em = document.createElement("b"); em.className = "nobr"; em.textContent = email;
+  lead.append(em, document.createTextNode(t("cCodeSentTail")));
+  const inp = form.querySelector("#su-code"), msg = form.querySelector("#su-msg"), rs = form.querySelector("#su-resend");
+  const setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
+  let sentAt = Date.now();
+  const tick = () => { if (!rs.isConnected) return; const left = Math.ceil((sentAt + 120e3 - Date.now()) / 1000); rs.disabled = left > 0; rs.textContent = left > 0 ? t("cResendIn", left) : t("cResend"); if (left > 0) setTimeout(tick, 1000); };
+  tick();
+  rs.onclick = async () => { rs.disabled = true; const r = await sb.auth.resend({ type: "signup", email }); if (r.error) setMsg(authErr(r.error), 1); else { sentAt = Date.now(); setMsg(t("cResent")); } tick(); };
+  inp.oninput = () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 6); if (inp.value.length === 6) form.requestSubmit(); };
+  inp.focus({ preventScroll: true });
+  form.onsubmit = async e => {
+    e.preventDefault(); if (S.busy) return;
+    if (!/^\d{6}$/.test(inp.value)) return setMsg(t("eCode"), 1);
+    S.busy = true; form.querySelector("#su-ok").disabled = true;
+    const { error } = await sb.auth.verifyOtp({ email, token: inp.value, type: "signup" });
+    S.busy = false; form.querySelector("#su-ok").disabled = false;
+    if (error) { inp.select(); return setMsg(authErr(error), 1); }
+    done();
   };
 }
 /* パスワードを忘れたとき：再設定用のメールを送る */
@@ -2546,7 +2611,7 @@ function pickUnis(rows, withShort) {
 function setMe(u) {
   const md = u.user_metadata || {};
   S.ME = {
-    name: md.display_name || md.full_name || md.name || u.email || "", provider: (u.app_metadata && u.app_metadata.provider) || "email",
+    name: md.display_name || md.full_name || md.name || u.email || "", hasName: !!String(md.display_name || md.full_name || md.name || "").trim(), provider: (u.app_metadata && u.app_metadata.provider) || "email",
     email: u.email || "", newEmail: u.new_email || "", created: u.created_at || "", last: u.last_sign_in_at || "",
   };
 }

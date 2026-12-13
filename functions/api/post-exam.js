@@ -21,7 +21,7 @@ export const onRequestPost = handler(async ({ request, env }) => {
     if (ex.status !== "published") return fail("locked_hidden", 409);
     if ((await db(env, `reports?kind=eq.exam&target_id=eq.${b.editId}&status=eq.open&select=id&limit=1`)).length) return fail("locked_reported", 409);
     if (memo || kindNote) {
-      const m = await moderate(env, { context: "notes attached to a shared past exam", text: [kindNote, memo].filter(Boolean).join("\n"), maxLen: 340, lang });
+      const m = await moderate(env, { context: "notes attached to a shared past exam", text: [kindNote, memo].filter(Boolean).join("\n"), maxLen: 340, lang, loose: true });
       if (m.verdict !== "ok") return json({ ok: false, code: "moderation", check: m });
     }
     await db(env, "post_edits", { method: "POST", prefer: "return=minimal", body: { kind: "exam", target_id: ex.id, user_id: user.id, before: { course: ex.course, year: ex.year, term: ex.term, kind: ex.kind, kind_note: ex.kind_note, memo: ex.memo } } });
@@ -47,7 +47,7 @@ export const onRequestPost = handler(async ({ request, env }) => {
   const prof = await db(env, `professors?id=eq.${b.professorId}&status=eq.active&select=id`);
   if (!prof.length) return fail("not_found", 404);
   if (memo || kindNote) {
-    const m = await moderate(env, { context: "notes attached to a shared past exam", text: [kindNote, memo].filter(Boolean).join("\n"), maxLen: 340, lang });
+    const m = await moderate(env, { context: "notes attached to a shared past exam", text: [kindNote, memo].filter(Boolean).join("\n"), maxLen: 340, lang, loose: true });
     if (m.verdict !== "ok") return json({ ok: false, code: "moderation", check: m });
   }
   const id = crypto.randomUUID();
