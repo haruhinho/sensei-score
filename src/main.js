@@ -1,3 +1,4 @@
+import "./busy.js";
 import { startLineBreaks } from "./linebreak.js";
 import "./style.css";
 import { T, LEGAL, PREFS, TERMS_VERSION } from "./i18n.js";
@@ -634,13 +635,13 @@ function renderRate(app, pid) {
   <section class="title"><h1>${esc(f.editId ? t("rateEditTitle", pName(p)) : t("rateTitle", pName(p)))}</h1><p>${esc(f.editId ? t("rateEditLead") : t("rateLead"))} <a href="#guidelines">${esc(t("guideTitle"))}</a></p></section>
   <form id="rf" novalidate style="display:flex;flex-direction:column;gap:20px">
     <div class="sheet">
-      <div class="q"><label class="lb" for="f-course">${esc(t("course"))}<small>${esc(t("required"))}</small></label>
+      <div class="q"><label class="lb" for="f-course">${esc(t("course"))}</label>
         <div><input id="f-course" type="text" list="cl" maxlength="60" value="${esc(f.course)}"><datalist id="cl">${courses.map(c => `<option value="${esc(c)}"></option>`).join("")}</datalist></div></div>
-      <div class="q"><span class="lb">${esc(t("ov"))}<small>${esc(t("required"))}</small></span>${marks("f-q", [1, 2, 3, 4, 5].map(k => [String(k), k, q5[k]]), f.q == null ? null : String(f.q))}</div>
-      <div class="q"><span class="lb">${esc(t("diff"))}<small>${esc(t("required"))}</small></span>${marks("f-d", [1, 2, 3, 4, 5].map(k => [String(k), k, d5[k]]), f.d == null ? null : String(f.d))}</div>
+      <div class="q"><span class="lb">${esc(t("ov"))}</span>${marks("f-q", [1, 2, 3, 4, 5].map(k => [String(k), k, q5[k]]), f.q == null ? null : String(f.q))}</div>
+      <div class="q"><span class="lb">${esc(t("diff"))}</span>${marks("f-d", [1, 2, 3, 4, 5].map(k => [String(k), k, d5[k]]), f.d == null ? null : String(f.d))}</div>
       <div class="q"><span class="lb">${esc(t("againQ"))}</span>${chips("f-again", ["1", "0"], f.again == null ? null : f.again ? "1" : "0", v => (v === "1" ? t("yes") : t("no")))}</div>
       <div class="q"><span class="lb">${esc(t("att"))}</span>${chips("f-att", ["1", "0"], f.att == null ? null : f.att ? "1" : "0", v => (v === "1" ? t("req") : t("opt")))}</div>
-      <div class="q"><span class="lb">${esc(t("gradeQ"))}<small>${esc(t("optional"))}</small></span>${chips("f-grade", GRADES, f.grade || null, g => (S.LANG === "en" ? `${G[g]}（${g}）` : g))}</div>
+      <div class="q"><span class="lb">${esc(t("gradeQ"))}</span>${chips("f-grade", GRADES, f.grade || null, g => (S.LANG === "en" ? `${G[g]}（${g}）` : g))}</div>
       <div class="q"><label class="lb" for="f-text">${esc(t("comment"))}<small>${esc(t("commentRule"))}</small></label>
         <div><div class="letter"><textarea id="f-text" maxlength="400" rows="4">${esc(f.text)}</textarea></div><div class="cnt" id="f-cnt"></div></div></div>
     </div>
@@ -762,10 +763,10 @@ function renderAdd(app, uid) {
   <section class="title"><h1>${esc(t("addProf"))}</h1></section>
   <form id="af" novalidate style="display:flex;flex-direction:column;gap:20px">
     <div class="sheet">
-      <div class="q"><span class="lb">${esc(t("nameEn"))}<small>${esc(t("required"))}</small></span><div style="min-width:0">${pair("a-enf", "a-eng", t("famEn"), t("givEn"), fmtRoman(preEn[0]), fmtRoman(preEn[1]), 30)}</div></div>
-      <div class="q"><span class="lb">${esc(t("nameJa"))}<small>${esc(t("optional"))}</small></span>${pair("a-jaf", "a-jag", t("famJa"), t("givJa"), preJa[0], preJa.slice(1).join(" "), 20)}</div>
-      <div class="q"><span class="lb">${esc(t("uniKana"))}<small>${esc(t("optional"))}</small></span>${pair("a-kaf", "a-kag", t("famKana"), t("givKana"), "", "", 20)}</div>
-      <div class="q"><label class="lb" for="a-dept">${esc(t("dept"))}<small>${esc(t("required"))}</small></label><div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+      <div class="q"><span class="lb">${esc(t("nameEn"))}</span><div style="min-width:0">${pair("a-enf", "a-eng", t("famEn"), t("givEn"), fmtRoman(preEn[0]), fmtRoman(preEn[1]), 30)}</div></div>
+      <div class="q"><span class="lb">${esc(t("nameJa"))}</span>${pair("a-jaf", "a-jag", t("famJa"), t("givJa"), preJa[0], preJa.slice(1).join(" "), 20)}</div>
+      <div class="q"><span class="lb">${esc(t("uniKana"))}</span>${pair("a-kaf", "a-kag", t("famKana"), t("givKana"), "", "", 20)}</div>
+      <div class="q"><label class="lb" for="a-dept">${esc(t("dept"))}</label><div style="display:flex;flex-direction:column;gap:8px;min-width:0">
         <input id="a-dept" type="text" maxlength="40" value="${esc(S.addDept)}" list="a-deptlist" autocomplete="off">
         <datalist id="a-deptlist">${(() => { const l = profsOf(uid); return Array.isArray(l) ? [...new Set(l.map(p => p.dept).filter(Boolean))].sort().map(d => `<option value="${esc(d)}"></option>`).join("") : ""; })()}</datalist>
         </div></div>
@@ -814,10 +815,10 @@ function renderAddUni(app) {
   <section class="title"><h1>${esc(t("addUniTitle"))}</h1></section>
   <form id="uf" novalidate style="display:flex;flex-direction:column;gap:20px">
     <div class="sheet">
-      <div class="q"><label class="lb" for="u-ja">${esc(t("uniJa"))}<small>${esc(t("required"))}</small></label><div style="display:flex;flex-direction:column;gap:8px;min-width:0"><input id="u-ja" type="text" maxlength="60" value="${esc(preJa)}"></div></div>
-      <div class="q"><label class="lb" for="u-en">${esc(t("uniEn"))}<small>${esc(t("required"))}</small></label><div style="display:flex;flex-direction:column;gap:8px;min-width:0"><input id="u-en" type="text" maxlength="100" value="${esc(fmtUniEn(preEn))}" autocapitalize="words"></div></div>
-      <div class="q"><label class="lb" for="u-kana">${esc(t("uniKana"))}<small>${esc(t("optional"))}</small></label><input id="u-kana" type="text" maxlength="60"></div>
-      <div class="q"><label class="lb" for="u-pref">${esc(t("pref"))}<small>${esc(t("required"))}</small></label><select id="u-pref" class="selbox"><option value="">—</option>${PREFS.map(([j, e]) => `<option value="${j}">${esc(S.LANG === "en" ? e : j)}</option>`).join("")}</select></div>
+      <div class="q"><label class="lb" for="u-ja">${esc(t("uniJa"))}</label><div style="display:flex;flex-direction:column;gap:8px;min-width:0"><input id="u-ja" type="text" maxlength="60" value="${esc(preJa)}"></div></div>
+      <div class="q"><label class="lb" for="u-en">${esc(t("uniEn"))}</label><div style="display:flex;flex-direction:column;gap:8px;min-width:0"><input id="u-en" type="text" maxlength="100" value="${esc(fmtUniEn(preEn))}" autocapitalize="words"></div></div>
+      <div class="q"><label class="lb" for="u-kana">${esc(t("uniKana"))}</label><input id="u-kana" type="text" maxlength="60"></div>
+      <div class="q"><label class="lb" for="u-pref">${esc(t("pref"))}</label><select id="u-pref" class="selbox"><option value="">—</option>${PREFS.map(([j, e]) => `<option value="${j}">${esc(S.LANG === "en" ? e : j)}</option>`).join("")}</select></div>
     </div>
     <div class="row"><button class="btn solid" type="submit" id="u-sub">${esc(t("addBtn"))}</button><a class="btn" href="#home">${esc(t("cancel"))}</a><span class="msg" id="u-msg"></span></div>
   </form>`;
@@ -1059,16 +1060,16 @@ function renderExamForm(app, pid) {
   <section class="title"><h1>${esc(f.editId ? t("editExam") : t("shareExam"))}</h1><p class="lead">${esc(f.editId ? t("editExamLead") : t("examLead", pName(p)))}</p>${f.editId ? "" : `<p class="examwarn">${esc(t("examWarn"))}</p>`}</section>
   <form id="ef" novalidate style="display:flex;flex-direction:column;gap:20px">
     <div class="sheet">
-      <div class="q"><label class="lb" for="e-course">${esc(t("course"))}<small>${esc(t("required"))}</small></label><div><input id="e-course" type="text" list="ecl" maxlength="60" value="${esc(f.course)}"><datalist id="ecl">${courses.map(c => `<option value="${esc(c)}"></option>`).join("")}</datalist></div></div>
-      <div class="q"><label class="lb" for="e-year">${esc(t("year"))}<small>${esc(t("required"))}</small></label><div><select id="e-year" class="selbox">${Array.from({ length: 11 }, (_, i) => thisYear - i).map(y => `<option value="${y}" ${String(y) === f.year ? "selected" : ""}>${S.LANG === "en" ? "AY" + y : y}</option>`).join("")}</select>　${esc(t("yearSuffix"))}</div></div>
-      <div class="q"><span class="lb">${esc(t("term"))}<small>${esc(t("required"))}</small></span>${chips("e-term", TERMS, f.term, o => t("terms")[o])}</div>
-      <div class="q"><span class="lb">${esc(t("kind"))}<small>${esc(t("required"))}</small></span><div style="min-width:0">${chips("e-kind", KINDS, f.ekind, o => t("kinds")[o])}
+      <div class="q"><label class="lb" for="e-course">${esc(t("course"))}</label><div><input id="e-course" type="text" list="ecl" maxlength="60" value="${esc(f.course)}"><datalist id="ecl">${courses.map(c => `<option value="${esc(c)}"></option>`).join("")}</datalist></div></div>
+      <div class="q"><label class="lb" for="e-year">${esc(t("year"))}</label><div><select id="e-year" class="selbox">${Array.from({ length: 11 }, (_, i) => thisYear - i).map(y => `<option value="${y}" ${String(y) === f.year ? "selected" : ""}>${S.LANG === "en" ? "AY" + y : y}</option>`).join("")}</select>　${esc(t("yearSuffix"))}</div></div>
+      <div class="q"><span class="lb">${esc(t("term"))}</span>${chips("e-term", TERMS, f.term, o => t("terms")[o])}</div>
+      <div class="q"><span class="lb">${esc(t("kind"))}</span><div style="min-width:0">${chips("e-kind", KINDS, f.ekind, o => t("kinds")[o])}
         <div id="e-knw" ${f.ekind === "その他" ? "" : "hidden"} style="margin-top:12px"><label class="lb" for="e-knote" style="display:block;margin-bottom:4px">${esc(t("eKindNoteQ"))}</label><input id="e-knote" type="text" maxlength="30" value="${esc(f.kindNote || "")}"></div></div></div>
       ${f.editId ? "" : `      <div class="q"><label class="lb" for="e-file">${esc(t("photos"))}<small>${esc(t("photosRule"))}</small></label>
         <div style="display:flex;flex-direction:column;gap:10px;min-width:0"><input id="e-file" type="file" accept="image/jpeg,image/png,image/webp,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,application/pdf" multiple><div class="thumbs" id="e-thumbs"></div><span class="small sub" id="e-fmsg"></span></div></div>`}
       <div class="q"><label class="lb" for="f-text">${esc(t("memo"))}<small>${esc(t("memoRule"))}</small></label>
         <div><div class="letter"><textarea id="f-text" maxlength="300" rows="4">${esc(f.text)}</textarea></div></div></div>
-      <div class="q qc"><span class="lb">${esc(t("confirm"))}<small>${esc(t("required"))}</small></span><div style="display:flex;flex-direction:column;gap:8px">
+      <div class="q qc"><span class="lb">${esc(t("confirm"))}</span><div style="display:flex;flex-direction:column;gap:8px">
         <label class="agree"><input type="checkbox" id="e-a1" ${f.a1 ? "checked" : ""}>${esc(t("agree1"))}</label>
         <label class="agree"><input type="checkbox" id="e-a2" ${f.a2 ? "checked" : ""}>${esc(t("agree2"))}</label></div></div>
     </div>
@@ -1274,14 +1275,14 @@ function renderRemoval(app, pid) {
   <section class="title"><h1>${esc(t("removalTitle"))}</h1></section>
   <form id="rmf" novalidate style="display:flex;flex-direction:column;gap:20px">
     <div class="sheet">
-      <div class="q"><label class="lb" for="r-name">${esc(t("rName"))}<small>${esc(t("required"))}</small></label><input id="r-name" type="text" maxlength="60" autocomplete="name" value="${esc(f.name)}"></div>
-      <div class="q"><span class="lb">${esc(t("rRole"))}<small>${esc(t("required"))}</small></span>${chips("r-role", Object.keys(RO), f.role, k => RO[k])}</div>
-      <div class="q"><label class="lb" for="r-uni">${esc(t("rUni"))}<small>${esc(t("required"))}</small></label><div style="position:relative;min-width:0"><input id="r-uni" type="text" maxlength="80" autocomplete="off" value="${esc(f.uni)}"><ul class="dd" id="r-udd" hidden></ul></div></div>
-      <div class="q"><label class="lb" for="r-target">${esc(t("rTarget"))}<small>${esc(t("required"))}</small></label><div style="position:relative;min-width:0"><input id="r-target" type="text" maxlength="200" autocomplete="off" value="${esc(f.target)}"><ul class="dd" id="r-pdd" hidden></ul></div></div>
-      <div class="q"><span class="lb">${esc(t("rScope"))}<small>${esc(t("required"))}・${esc(t("multiOk"))}</small></span><div>${multiChips("r-scope", Object.keys(SC), f.scopes, k => SC[k])}
+      <div class="q"><label class="lb" for="r-name">${esc(t("rName"))}</label><input id="r-name" type="text" maxlength="60" autocomplete="name" value="${esc(f.name)}"></div>
+      <div class="q"><span class="lb">${esc(t("rRole"))}</span>${chips("r-role", Object.keys(RO), f.role, k => RO[k])}</div>
+      <div class="q"><label class="lb" for="r-uni">${esc(t("rUni"))}</label><div style="position:relative;min-width:0"><input id="r-uni" type="text" maxlength="80" autocomplete="off" value="${esc(f.uni)}"><ul class="dd" id="r-udd" hidden></ul></div></div>
+      <div class="q"><label class="lb" for="r-target">${esc(t("rTarget"))}</label><div style="position:relative;min-width:0"><input id="r-target" type="text" maxlength="200" autocomplete="off" value="${esc(f.target)}"><ul class="dd" id="r-pdd" hidden></ul></div></div>
+      <div class="q"><span class="lb">${esc(t("rScope"))}<small>${esc(t("multiOk"))}</small></span><div>${multiChips("r-scope", Object.keys(SC), f.scopes, k => SC[k])}
         <div id="r-snw" ${f.scopes.includes("other") ? "" : "hidden"} style="margin-top:12px"><label class="lb" for="r-snote" style="display:block;margin-bottom:4px">${esc(t("rScopeNote"))}</label><textarea id="r-snote" class="ruled" maxlength="300" rows="1">${esc(f.scopeNote)}</textarea></div></div></div>
-      <div class="q"><label class="lb" for="r-reason">${esc(t("rReason"))}<small>${esc(t("required"))}</small></label><textarea id="r-reason" class="ruled" maxlength="1000" rows="1">${esc(f.reason)}</textarea></div>
-      <div class="q qc"><span class="lb">${esc(t("confirm"))}<small>${esc(t("required"))}</small></span><label class="agree"><input type="checkbox" id="r-agree" ${f.agree ? "checked" : ""}>${esc(t("rAgree"))}</label></div>
+      <div class="q"><label class="lb" for="r-reason">${esc(t("rReason"))}</label><textarea id="r-reason" class="ruled" maxlength="1000" rows="1">${esc(f.reason)}</textarea></div>
+      <div class="q qc"><span class="lb">${esc(t("confirm"))}</span><label class="agree"><input type="checkbox" id="r-agree" ${f.agree ? "checked" : ""}>${esc(t("rAgree"))}</label></div>
     </div>
     <div class="row"><button class="btn solid" type="submit" id="r-sub">${esc(t("send"))}</button><span class="msg" id="r-msg"></span></div>
   </form>`;
@@ -1421,7 +1422,7 @@ function openAuth(mode) {
 }
 function closeAuth() { if (authBox && authBox.isConnected) { authBox._noReopen = true; authBox.close(); } authBox = null; }
 /* 再設定の途中（新しいパスワードを決めていない）でポップアップを閉じたら、ログアウトする */
-function abandonRecovery() { if (S.recoveryPending) { setRecoveryPending(false); sb.auth.signOut().catch(() => {}); toast(t("rsAbandoned")); } }
+function abandonRecovery() { if (S.recoveryPending) { setRecoveryPending(false); pendSet("recovery", null); sb.auth.signOut().catch(() => {}); toast(t("rsAbandoned")); } }
 function autoAuth() {
   if (S.AUTH !== "guest" || (authBox && authBox.isConnected) || S.autoAuthFor === location.hash) return;
   S.autoAuthFor = location.hash; openAuth("login");
@@ -1513,6 +1514,7 @@ function renderLogin(app, mode, inModal) {
   const done = () => { toast(t("loggedIn")); if (inModal) closeAuth(); else go("home"); };
   const agreed = () => !su || $("#lg-agree").checked;
   if (su && S.pendingSignup && S.pendingSignup.email && Date.now() - S.pendingSignup.at < 3600e3) { renderSignupCode(app, S.pendingSignup.email, done); return; }
+  if (!su && S.loginPrefill) { const lp = S.loginPrefill; S.loginPrefill = null; const em = app.querySelector("#lg-email"); if (em) em.value = lp.email || ""; setMsg(lp.note); const pc = app.querySelector("#pw-cur"); if (pc) pc.focus(); }
   bindPwUi(app, () => $("#lg-email").value);
   $("#lg-google").onclick = async () => {
     // Google のアカウント一覧を必ず出して選んでもらう（戻り先はこのサイトなので、Google の画面に Supabase のアドレスが出ない）
@@ -1596,8 +1598,8 @@ function busyOn(root, text) {
   o.querySelector("p").textContent = text;
 }
 function busyOff(root) { const card = root.closest(".auth-card") || root; const o = card.querySelector(":scope > .busyov"); if (o) o.remove(); }
-/* 読点（、）と文の終わり（。）で改行する（確認コードの画面の短い説明文） */
-const brComma = s => esc(s).replace(/[、。](?=.)/g, "<br>").replace(/。$/, "");
+/* 読点（、）と文の終わり（。）で改行する。改行した「、」は消し、「。」は残す（確認コードの画面の短い説明文） */
+const brComma = s => esc(s).replace(/、(?=.)/g, "<br>").replace(/。(?=.)/g, "。<br>");
 const PEND = { signup: "kohyo.pendingSignup", recovery: "kohyo.pendingReset" };
 const pendGet = type => { try { const v = JSON.parse(sessionStorage.getItem(PEND[type]) || "null"); return v && Date.now() - v.at < 3600e3 ? v : null; } catch { return null; } };
 const pendSet = (type, v) => { try { v ? sessionStorage.setItem(PEND[type], JSON.stringify(v)) : sessionStorage.removeItem(PEND[type]); } catch {} };
@@ -1608,7 +1610,7 @@ function renderEmailCode(app, type, email, onOk) {
   const form = app.querySelector("#lg-form, #rs-form"); if (!form) return;
   // コードの入力中は、Googleのボタンなどは隠して入力に集中できるようにする
   app.querySelectorAll("#lg-google, .auth-card .or, .auth-card .switch").forEach(x => (x.hidden = true));
-  form.innerHTML = `<div class="codelead"><p>${brComma(t("codeSentTo"))}<b class="nobr" style="display:block"></b></p><p>${brComma(t(type === "signup" ? "suCodeHow" : "rsCodeHow"))}</p><p class="spamnote">${brComma(t("spamNote"))}</p></div>
+  form.innerHTML = `<div class="codelead"><p>${brComma(t("codeSentTo"))}<b class="nobr" style="display:block"></b></p>${type === "signup" ? `<p>${brComma(t("suCodeHow"))}</p>` : ""}<p>${brComma(t("spamNote"))}</p></div>
     <label class="lb small" for="su-code"><b>${esc(t("cCodeL"))}</b></label>
     <div class="coderow"><input id="su-code" class="box codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" spellcheck="false"><button class="btn solid" type="submit" id="su-ok">${esc(t("cCodeBtn"))}</button></div>
     <p class="small coderow2"><button type="button" class="linkbtn" id="su-resend"></button><button type="button" class="linkbtn" id="su-restart">${esc(t(type === "signup" ? "suRestart" : "rsRestart"))}</button></p>
@@ -1634,7 +1636,9 @@ function renderEmailCode(app, type, email, onOk) {
     e.preventDefault(); if (S.busy) return;
     if (!/^\d{6}$/.test(inp.value)) return setMsg(t("eCode"), 1);
     S.busy = true; busyOn(form, t("verifying"));
+    if (type === "recovery") setRecoveryPending(true);
     const { error } = await sb.auth.verifyOtp({ email, token: inp.value, type });
+    if (error && type === "recovery") setRecoveryPending(false);
     S.busy = false; busyOff(form);
     if (error) { inp.select(); return setMsg(authErr(error), 1); }
     pendSet(type, null); if (type === "signup") S.pendingSignup = null;
@@ -1652,7 +1656,7 @@ function renderReset(app, inModal) {
   const form = app.querySelector("#rs-form");
   app.querySelector("[data-rsback]").addEventListener("click", () => pendSet("recovery", null), true);
   // コードの確認が済んだら、そのまま新しいパスワードを決める
-  const ok = () => { setRecoveryPending(true); renderRecoveryPw(app, inModal); };
+  const ok = () => renderRecoveryPw(app, inModal, pendGet("recovery") ? pendGet("recovery").email : "");
   const pend = pendGet("recovery");
   if (pend) return renderEmailCode(app, "recovery", pend.email, ok);
   form.onsubmit = async e => {
@@ -1671,12 +1675,12 @@ function renderReset(app, inModal) {
 /* パスワードの再設定：確認コードのあとに、その場で新しいパスワードを決める。
    決めずに閉じたり読み込み直したりしたら、ログアウトする（メールだけでログインできてしまわないように） */
 function setRecoveryPending(on) { S.recoveryPending = on; try { on ? sessionStorage.setItem("kohyo.recovering", "1") : sessionStorage.removeItem("kohyo.recovering"); } catch {} }
-function renderRecoveryPw(app, inModal) {
+function renderRecoveryPw(app, inModal, pendEmail) {
   app.innerHTML = `<section class="auth-card"><h1 class="${inModal ? "authh" : ""}">${esc(t("newPwTitle"))}</h1>
     <form id="np-form" novalidate><p>${esc(t("rsNewLead"))}</p>${pwField("pw-new", "new-password", t("pwNewL"))}${pwRuleList()}${pwField("pw-new2", "new-password", t("pw2L"))}
     <button class="btn solid wide" type="submit" id="np-send">${esc(t("newPwSave"))}</button><div class="msg" id="np-msg" aria-live="polite"></div></form></section>`;
   const form = app.querySelector("#np-form"), msg = app.querySelector("#np-msg"), setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
-  const email = (S.SESSION && S.SESSION.user && S.SESSION.user.email) || "";
+  const email = pendEmail || "";
   bindPwUi(app, () => email);
   app.querySelector("#pw-new").focus();
   form.onsubmit = async e => {
@@ -1689,10 +1693,13 @@ function renderRecoveryPw(app, inModal) {
       if (!okPw) { busyOff(form); return; }
       busyOn(form, t("saving2"));
       const { error } = await sb.auth.updateUser({ password: pw });
+      if (error) { busyOff(form); return setMsg(authErr(error), 1); }
+      // 新しいパスワードを保存したら、いったんログアウトして、ログインの画面で新しいパスワードを入れてもらう
+      await sb.auth.signOut().catch(() => {});
+      setRecoveryPending(false); pendSet("recovery", null);
       busyOff(form);
-      if (error) return setMsg(authErr(error), 1);
-      setRecoveryPending(false); toast(t("newPwDone"));
-      if (inModal) { authBox && (authBox._noReopen = true); closeAuth(); } else go("home");
+      S.loginPrefill = { email, note: t("rsDoneLogin") };
+      renderLogin(app, "login", inModal);
     } finally { S.busy = false; }
   };
 }
@@ -1780,11 +1787,11 @@ function renderFaculty(app) {
   <section class="facbox"><h2>${esc(t("claimTitle"))}</h2><p class="faclead">${esc(t("claimLead"))}</p>
   <form id="cf" novalidate style="display:flex;flex-direction:column;gap:20px">
     <div class="sheet">
-      <div class="q"><label class="lb" for="c-uni-q">${esc(t("cUni"))}<small>${esc(t("required"))}</small></label><div style="position:relative;min-width:0"><input id="c-uni-q" type="text" autocomplete="off" value="${esc(f.uni ? uName(uniById(f.uni)) : "")}"><ul class="dd" id="c-udd" hidden></ul></div></div>
-      <div class="q"><label class="lb" for="c-prof">${esc(t("cProf"))}<small>${esc(t("required"))}</small></label><div style="position:relative;min-width:0"><input id="c-prof" type="text" autocomplete="off" value="${esc(f.pq)}"><ul class="dd" id="c-dd" hidden></ul></div></div>
-      <div class="q"><label class="lb" for="c-title">${esc(t("cTitle"))}<small>${esc(t("optional"))}</small></label><input id="c-title" type="text" maxlength="40" value="${esc(f.title)}"></div>
-      <div class="q"><label class="lb" for="c-email">${esc(t("cEmail"))}<small>${esc(t("required"))}</small></label><div><input id="c-email" type="email" maxlength="120" autocomplete="email" value="${esc(f.email)}"></div></div>
-      <div class="q qc"><span class="lb">${esc(t("confirm"))}<small>${esc(t("required"))}</small></span><label class="agree"><input type="checkbox" id="c-agree" ${f.agree ? "checked" : ""}>${esc(t("cAgree"))}</label></div>
+      <div class="q"><label class="lb" for="c-uni-q">${esc(t("cUni"))}</label><div style="position:relative;min-width:0"><input id="c-uni-q" type="text" autocomplete="off" value="${esc(f.uni ? uName(uniById(f.uni)) : "")}"><ul class="dd" id="c-udd" hidden></ul></div></div>
+      <div class="q"><label class="lb" for="c-prof">${esc(t("cProf"))}</label><div style="position:relative;min-width:0"><input id="c-prof" type="text" autocomplete="off" value="${esc(f.pq)}"><ul class="dd" id="c-dd" hidden></ul></div></div>
+      <div class="q"><label class="lb" for="c-title">${esc(t("cTitle"))}</label><input id="c-title" type="text" maxlength="40" value="${esc(f.title)}"></div>
+      <div class="q"><label class="lb" for="c-email">${esc(t("cEmail"))}</label><div><input id="c-email" type="email" maxlength="120" autocomplete="email" value="${esc(f.email)}"></div></div>
+      <div class="q qc"><span class="lb">${esc(t("confirm"))}</span><label class="agree"><input type="checkbox" id="c-agree" ${f.agree ? "checked" : ""}>${esc(t("cAgree"))}</label></div>
     </div>
     <div class="row"><button class="btn solid" type="submit" id="c-sub">${esc(t("claimSend"))}</button><span class="msg" id="c-msg"></span></div>
   </form></section>`;
@@ -1835,7 +1842,7 @@ const claimErrText = e => { const c = e && e.code; return c === "code_wrong" ? t
 /* 本人確認：メールで届いた6桁のコードを入力する */
 function renderClaimCode(app, head, c) {
   app.innerHTML = `${head}<section class="facbox"><h2>${esc(t("cCodeTitle"))}</h2>
-  <div class="faclead codelead"><p id="cc-lead"></p><p>${esc(t("cCodeHow"))}</p><p class="spamnote">${esc(t("spamNote1"))}</p></div>
+  <div class="faclead codelead"><p id="cc-lead"></p><p>${esc(t("cCodeHow"))}</p><p>${esc(t("spamNote1"))}</p></div>
   <form id="ccf" class="codebox" novalidate>
     <label class="lb" for="cc-code">${esc(t("cCodeL"))}</label>
     <div class="coderow"><input id="cc-code" class="box codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" spellcheck="false"><button class="btn solid" type="submit" id="cc-sub">${esc(t("cCodeBtn"))}</button><button type="button" class="linkbtn" id="cc-resend"></button></div>
@@ -2013,8 +2020,9 @@ function renderMe(app) {
   // 追加した先生・大学：20件までは「もっと見る」で全部、20件を超えたら最新5件と名前の検索だけにする
   const addedRow = { professors: p => `<li><a href="#p.${esc(p.id)}">${esc(S.LANG === "en" ? p.name_en || p.name : p.name || p.name_en)}</a><span class="sub small">${esc(uniById(p.university_id) ? uName(uniById(p.university_id)) : "")}</span><button class="del" data-odel="prof|${esc(p.id)}">${esc(t("del"))}</button></li>`,
     universities: u => `<li><a href="#u.${esc(u.id)}">${esc(S.LANG === "en" ? u.name_en || u.name : u.name)}</a><button class="del" data-odel="uni|${esc(u.id)}">${esc(t("del"))}</button></li>` };
-  const addedList = (tb, items, total) => total <= 20 ? mlist(items.map(addedRow[tb]))
-    : `<div class="mesearch"><input type="search" data-msearch="${tb}" maxlength="60" aria-label="${esc(t("meSearchL"))}"><span class="sub small" data-mnote="${tb}">${esc(t("meLatest5"))}</span></div><ul class="melist" data-mlist="${tb}">${items.slice(0, ML).map(addedRow[tb]).join("")}</ul>`;
+  // 追加した先生・大学：5件までは全部。6件以上は最新の5件と、名前で探す欄（先生も大学も同じ形）
+  const addedList = (tb, items, total) => total <= ML ? mlist(items.map(addedRow[tb]))
+    : `<div class="mesearch"><label class="lb small" for="ms-${tb}"><b>${esc(t("meSearchL"))}</b></label><input id="ms-${tb}" class="box" type="search" data-msearch="${tb}" maxlength="60" autocomplete="off"><span class="sub small" data-mnote="${tb}">${esc(t("meLatest5b"))}</span></div><ul class="melist" data-mlist="${tb}">${items.slice(0, ML).map(addedRow[tb]).join("")}</ul>`;
   const pn = id => { const x = d.names[id]; return x ? pName(x) : "—"; };
   const KN = { review: t("kindReview"), school: t("kindSchool"), exam: t("kindExam"), reply: t("replyFrom") };
   const stMark = done => `<span class="mark ${done ? "ok" : "warn"}">${esc(done ? t("stDone") : t("stOpen"))}</span>`;
@@ -2085,7 +2093,7 @@ function renderMe(app) {
       clearTimeout(inp.t); const my = ++seq;
       inp.t = setTimeout(async () => {
         const v = inp.value.normalize("NFKC").trim().replace(/[%_,()*\\]/g, "");
-        if (!v) { ul.innerHTML = d[key].slice(0, ML).map(addedRow[tb]).join(""); note.textContent = t("meLatest5"); bindOdel(ul); return; }
+        if (!v) { ul.innerHTML = d[key].slice(0, ML).map(addedRow[tb]).join(""); note.textContent = t("meLatest5b"); bindOdel(ul); return; }
         const pat = "%" + v.replace(/\s+/g, "%") + "%";
         const ors = [`name.ilike.${pat}`, `name_en.ilike.${pat}`].concat(tb === "professors" ? [`kana.ilike.${pat}`] : []).join(",");
         const cols = tb === "professors" ? "id,name,name_en,university_id,created_at" : "id,name,name_en,created_at";
@@ -2807,6 +2815,8 @@ async function boot() {
   else if (fromLink && !data.session) { S.authNote = t("linkOtherBrowser"); location.hash = "login"; }
   await applySession(data.session);
   sb.auth.onAuthStateChange((ev, session) => {
+    // パスワードの再設定の途中（確認コードは合ったが、まだ新しいパスワードで入り直していない）は、ログインした扱いにしない
+    if (S.recoveryPending && ev !== "SIGNED_OUT") return;
     if (ev === "PASSWORD_RECOVERY") { try { localStorage.removeItem("kohyo.reset"); } catch {} applySession(session).then(() => go("newpw")); return; }
     if (ev === "SIGNED_IN" || ev === "SIGNED_OUT" || ev === "USER_UPDATED") {
       if ((session && session.user.id) !== S.MYID || ev === "SIGNED_OUT") applySession(session);

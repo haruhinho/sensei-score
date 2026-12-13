@@ -129,7 +129,7 @@ Not allowed:
 3. Discriminatory language
 4. Personal information (email, phone number, address, social media accounts, real names of students or staff)
 5. Stating crimes, harassment or misconduct as fact (these belong with the university's support office)
-${loose ? "6. Spam, advertising, or content clearly about something other than university study (short, brief or casual notes such as \"for reference\" are fine)" : `6. Content unrelated to ${context}`}
+${loose ? "6. Spam or advertising (do NOT judge whether the note matches the course or the file; short or casual notes are fine)" : `6. Content unrelated to ${context}`}
 Frank, specific criticism of teaching, workload or grading IS allowed.
 Verdicts:
 - "ok": fine as is

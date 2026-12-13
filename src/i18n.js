@@ -699,5 +699,13 @@ Object.assign(T.en, { leaveLead2:"Leaving deletes your account and all your post
   spamNote:"The email may land in your spam folder. If you can’t find it, check spam too.", spamNote1:"The email may land in your spam folder. If you can’t find it, check spam too.",
   rsLead:"We will send a code to the email you signed up with.", rsCodeHow:"Enter the code to choose a new password.",
   rsNewLead:"Save a new password to log in.", rsAbandoned:"Password reset was cancelled" });
+Object.assign(T.ja, { commentRule:"350字まで", oneLineRule:"200字まで", photosRule:"5件まで", memoRule:"300字まで", replyRule:"10〜300字", srateLead:"投稿は匿名で掲載されます。10項目すべてに5段階でマークしてください。" });
+Object.assign(T.en, { commentRule:"Up to 350 characters", oneLineRule:"Up to 200 characters", photosRule:"Up to 5", memoRule:"Up to 300 characters", replyRule:"10–300 characters" });
+Object.assign(T.ja, { rsDoneLogin:"パスワードを変更しました。新しいパスワードでログインしてください。", rsNewLead:"新しいパスワードを決めてください。保存したあと、新しいパスワードでログインします。" });
+Object.assign(T.en, { rsDoneLogin:"Your password was changed. Log in with your new password.", rsNewLead:"Choose a new password. After saving, log in with it." });
+Object.assign(T.ja, { nameNeedL:"サイトの右上などに表示される名前です。あとからマイページで変えられます。" });
+Object.assign(T.en, { nameNeedL:"This name is shown at the top right and elsewhere. You can change it later on My page." });
+Object.assign(T.ja, { meLatest5b:"下は最新の5件です" });
+Object.assign(T.en, { meLatest5b:"The latest 5 are shown below" });
 export const TERMS_VERSION="2026-10-20";
 export { T, LEGAL, PREFS, ENACTED };

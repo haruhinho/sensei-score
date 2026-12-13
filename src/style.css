@@ -711,3 +711,10 @@ html:lang(ja) p, html:lang(ja) li, html:lang(ja) .notice, html:lang(ja) .faclead
 .codelead + .lb{margin-top:6px}
 .msg{white-space:pre-line}
 .spamnote{font-weight:700}
+/* 送信・保存中の画面（どのページでも同じ） */
+.gbusy{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(255,255,255,.88);font-size:16px;color:#000}
+.gbusy p{margin:0}
+:root[data-theme="dark"] .gbusy{background:rgba(10,10,10,.88);color:#fff}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .gbusy{background:rgba(10,10,10,.88);color:#fff}}
+.mesearch{display:grid;grid-template-columns:minmax(0,360px);gap:6px;margin:14px 0 6px}
+.mesearch input.box{width:100%;max-width:360px;border:1px solid var(--ink);padding:8px 10px}
