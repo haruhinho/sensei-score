@@ -637,5 +637,21 @@ Object.assign(T.ja, { leaveWord:"退会する", leaveTypeL:w=>`確認のため�
 Object.assign(T.en, { leaveWord:"delete my account", leaveTypeL:w=>`To confirm, type “${w}”` });
 Object.assign(T.ja, { cCodeSentTail:" に、6桁の確認コードを送りました。", cCodeHow:"メールに書かれたコードを入力してください。有効期限は15分です。", cCodeSpam:"メールが届かない場合は、迷惑メールのフォルダもご確認ください。" });
 Object.assign(T.en, { cCodeSentTail:" — we sent a 6-digit code to this address.", cCodeHow:"Enter the code from the email. It expires in 15 minutes.", cCodeSpam:"If you can’t find it, check your spam folder." });
+Object.assign(T.ja, { multiOk:"いくつでも選べます", alreadyReported:"この投稿はすでに通報しています" });
+Object.assign(T.en, { multiOk:"Choose all that apply", alreadyReported:"You have already reported this post" });
+Object.assign(T.ja, { admRecv:"受付", admDecided:"判断", admDoneAt:"対応済み", admHiddenAt:"非表示にした日時", admState:"いまの状態", admHistory:"管理者の操作", admReasons:"理由",
+  admForgot:"この件では管理者の操作（非表示・削除など）をしています。対応が終わっていれば「対応済みにする」を押してください。",
+  stGone:"投稿は削除済み", stHiddenNow:"非表示中", stShownNow:"表示中", markDone:"対応済みにする", markOpen:"未対応に戻す", movedDone:"対応済みにしました", movedOpen:"未対応に戻しました",
+  revokeApprove:"承認を取り消して却下にする", cfRevoke:"承認を取り消しますか？", cfRevokeBody:"本人確認済みの印が外れ、この先生のページに返信できなくなります。申請は「却下」になります。",
+  admF_kind:"種類", admF_period:"期間", admF_sort:"並び順", admAll:"すべて", admD1:"24時間以内", admD7:"7日以内", admD30:"30日以内", admNew:"新しい順", admOld:"古い順", admMany:"通報が多い順" });
+Object.assign(T.en, { admRecv:"Received", admDecided:"Decided", admDoneAt:"Done", admHiddenAt:"Hidden at", admState:"Current state", admHistory:"Admin actions", admReasons:"Reasons",
+  admForgot:"An admin action (hide/delete) was taken on this item. If you are finished, press “Mark as done”.",
+  stGone:"Post deleted", stHiddenNow:"Hidden", stShownNow:"Shown", markDone:"Mark as done", markOpen:"Move back to open", movedDone:"Marked as done", movedOpen:"Moved back to open",
+  revokeApprove:"Revoke approval (reject)", cfRevoke:"Revoke approval?", cfRevokeBody:"The verified mark is removed and they can no longer reply on this page. The claim becomes “Rejected”.",
+  admF_kind:"Type", admF_period:"Period", admF_sort:"Sort", admAll:"All", admD1:"Last 24 hours", admD7:"Last 7 days", admD30:"Last 30 days", admNew:"Newest", admOld:"Oldest", admMany:"Most reports" });
+Object.assign(T.ja, { repGone:"いまは見られない投稿" });
+Object.assign(T.en, { repGone:"Post no longer visible" });
+Object.assign(T.ja, { cCodeSending:" に、確認コードを送っています。", cStillSending:"確認コードを送っています。メールが届いたら、もう一度押してください。" });
+Object.assign(T.en, { cCodeSending:" — sending the code to this address…", cStillSending:"Sending the code. Try again once the email arrives." });
 export const TERMS_VERSION="2026-10-20";
 export { T, LEGAL, PREFS, ENACTED };

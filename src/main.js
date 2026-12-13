@@ -1,3 +1,4 @@
+import { startLineBreaks } from "./linebreak.js";
 import "./style.css";
 import { T, LEGAL, PREFS, TERMS_VERSION } from "./i18n.js";
 import { checkAdblock } from "./ads.js";
@@ -90,7 +91,7 @@ window.addEventListener("hashchange", () => {
   if (nv === "admin") invalidate("admin");
   if (nv === "me") invalidate("me", "myclaims");
   if (nv === "faculty") invalidate("myclaims");
-  S.animNext = true; S.form = null; S.claimEdit = false; S.claimStep = false; if (!S.keepPending) S.pendingTeacher = ""; S.keepPending = false;
+  S.animNext = true; S.form = null; S.claimEdit = false; S.claimStep = false; S.claimLocal = null; S.claimDoneLocal = false; if (!S.keepPending) S.pendingTeacher = ""; S.keepPending = false;
   const back = !!(history.state && history.state.k);
   curKey = histKey();
   wantY = back && SCR[curKey] ? SCR[curKey] : null; wantUntil = Date.now() + 1600;
@@ -1052,7 +1053,7 @@ function renderExamForm(app, pid) {
         <div style="display:flex;flex-direction:column;gap:10px;min-width:0"><input id="e-file" type="file" accept="image/jpeg,image/png,image/webp,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,application/pdf" multiple><div class="thumbs" id="e-thumbs"></div><span class="small sub" id="e-fmsg"></span></div></div>
       <div class="q"><label class="lb" for="f-text">${esc(t("memo"))}<small>${esc(t("memoRule"))}</small></label>
         <div><div class="letter"><textarea id="f-text" maxlength="300" rows="4">${esc(f.text)}</textarea></div></div></div>
-      <div class="q"><span class="lb">${esc(t("confirm"))}<small>${esc(t("required"))}</small></span><div style="display:flex;flex-direction:column;gap:8px">
+      <div class="q qc"><span class="lb">${esc(t("confirm"))}<small>${esc(t("required"))}</small></span><div style="display:flex;flex-direction:column;gap:8px">
         <label class="agree"><input type="checkbox" id="e-a1" ${f.a1 ? "checked" : ""}>${esc(t("agree1"))}</label>
         <label class="agree"><input type="checkbox" id="e-a2" ${f.a2 ? "checked" : ""}>${esc(t("agree2"))}</label></div></div>
     </div>
@@ -1162,6 +1163,17 @@ function askConfirm({ title, body, detail, ok, danger = true }) {
 }
 const askDelete = detail => askConfirm({ title: t("cfDelTitle"), detail, body: t("cfDelBody"), ok: t("cfDelOk") });
 
+/* いくつでも選べるチップ（押すたびに選ぶ・外すが切り替わる） */
+function multiChips(id, keys, sel, label) {
+  return `<div class="chips" id="${id}" role="group">${keys.map(k => `<button type="button" data-v="${esc(k)}" aria-pressed="${sel.includes(k)}">${esc(label(k))}</button>`).join("")}</div>`;
+}
+function bindMulti(id, onChange) {
+  const box = $("#" + id); if (!box) return;
+  box.querySelectorAll("button").forEach(b => (b.onclick = () => {
+    b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true"));
+    onChange([...box.querySelectorAll("button")].filter(x => x.getAttribute("aria-pressed") === "true").map(x => x.dataset.v));
+  }));
+}
 function reportBtn(kind, id) {
   if (S.AUTH !== "in") return "";
   const mine = myReports();
@@ -1171,24 +1183,31 @@ function reportBtn(kind, id) {
 document.addEventListener("click", e => { const b = e.target.closest("[data-rep]"); if (!b) return; const [kind, id] = b.dataset.rep.split("|"); openReport(kind, id); });
 function openReport(kind, id) {
   const keys = kind === "exam" ? ["copyright", "personal", "abuse", "false", "offtopic", "other"] : ["abuse", "personal", "false", "offtopic", "other"];
-  const R = t("reasons"); let reason = null;
+  const R = t("reasons"); const picked = new Set();
   const v = modal(`<form class="mbox" novalidate>
     <h2>${esc(kind === "exam" ? t("reportTitleExam") : t("reportTitle"))}</h2><p class="small sub">${esc(t("reportLead"))}</p>
-    <div class="lb small"><b>${esc(t("reasonQ"))}</b></div>
+    <div class="lb small"><b>${esc(t("reasonQ"))}</b> <span class="sub">${esc(t("multiOk"))}</span></div>
     <div class="chips stack" id="rp-r">${keys.map(k => `<button type="button" data-v="${k}" aria-pressed="false">${esc(R[k])}</button>`).join("")}</div>
     <div id="rp-nw" hidden style="display:flex;flex-direction:column;gap:4px"><label class="lb small" for="rp-note"><b>${esc(t("rpOtherQ"))}</b></label>
     <textarea id="rp-note" class="ruled" maxlength="200" rows="1"></textarea></div>
     <div class="row"><button class="btn solid" type="submit">${esc(t("send"))}</button><span class="msg" id="rp-msg"></span></div></form>`);
-  // 「その他」を選んだときだけ、内容を書いてもらう（必須）
-  v.querySelectorAll("#rp-r button").forEach(b => (b.onclick = () => { reason = b.dataset.v; v.querySelectorAll("#rp-r button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); const nw = v.querySelector("#rp-nw"); nw.hidden = reason !== "other"; if (reason === "other") v.querySelector("#rp-note").focus(); }));
+  // 理由はいくつでも選べる。「その他」を選んだときだけ、内容を書いてもらう（必須）
+  v.querySelectorAll("#rp-r button").forEach(b => (b.onclick = () => {
+    const k = b.dataset.v; if (picked.has(k)) picked.delete(k); else picked.add(k);
+    b.setAttribute("aria-pressed", String(picked.has(k)));
+    const nw = v.querySelector("#rp-nw"); nw.hidden = !picked.has("other"); if (k === "other" && picked.has("other")) v.querySelector("#rp-note").focus();
+  }));
   v.querySelector("#rp-r button").focus();
   v.querySelector("form").onsubmit = async e => {
     e.preventDefault(); const msg = v.querySelector("#rp-msg");
-    if (!reason) { msg.textContent = t("eReason"); msg.classList.add("ng"); return; }
-    const note = reason === "other" ? v.querySelector("#rp-note").value.trim().slice(0, 200) : "";
-    if (reason === "other" && !note) { msg.textContent = t("eRpOther"); msg.classList.add("ng"); return; }
-    const { error } = await sb.from("reports").insert({ kind, target_id: id, reason, note: note || null, user_id: S.MYID });
-    if (error && error.code !== "23505") { msg.textContent = t("reportFail"); msg.classList.add("ng"); return; }
+    if (!picked.size) { msg.textContent = t("eReason"); msg.classList.add("ng"); return; }
+    const reasons = keys.filter(k => picked.has(k));
+    const note = picked.has("other") ? v.querySelector("#rp-note").value.trim().slice(0, 200) : "";
+    if (picked.has("other") && !note) { msg.textContent = t("eRpOther"); msg.classList.add("ng"); return; }
+    const { error } = await sb.from("reports").insert({ kind, target_id: id, reason: reasons[0], reasons, note: note || null, user_id: S.MYID });
+    // 1つの投稿への通報は1人1回まで（2回目は「通報済み」として扱う）
+    if (error && error.code === "23505") { v.close(); invalidate("myrep"); toast(t("alreadyReported")); render(); return; }
+    if (error) { msg.textContent = t("reportFail"); msg.classList.add("ng"); return; }
     v.close(); invalidate("myrep"); toast(t("reportSent")); render();
   };
 }
@@ -1219,7 +1238,7 @@ function renderRemoval(app, pid) {
   if (!S.form || S.form.kind !== "removal") {
     const u = p ? uniById(p.uni) : null;
     // お名前は入れておかない（依頼する人の名前なので）。大学と先生は、先生のページから来たときだけ入れておく
-    S.form = { kind: "removal", name: "", uniId: u ? u.id : "", uni: u ? uName(u) : "", role: null, scope: null, scopeNote: "", pid: p ? p.id : "", target: p ? pName(p) : "", reason: "", agree: false, done: false };
+    S.form = { kind: "removal", name: "", uniId: u ? u.id : "", uni: u ? uName(u) : "", role: null, scopes: [], scopeNote: "", pid: p ? p.id : "", target: p ? pName(p) : "", reason: "", agree: false, done: false };
   }
   const f = S.form;
   if (f.done) { app.innerHTML = `${crumb(["#home", t("top")], [null, t("removalTitle")])}<div class="notice"><b>${esc(t("removalDone"))}</b></div>`; return; }
@@ -1234,15 +1253,15 @@ function renderRemoval(app, pid) {
       <div class="q"><span class="lb">${esc(t("rRole"))}<small>${esc(t("required"))}</small></span>${chips("r-role", Object.keys(RO), f.role, k => RO[k])}</div>
       <div class="q"><label class="lb" for="r-uni">${esc(t("rUni"))}<small>${esc(t("required"))}</small></label><div style="position:relative;min-width:0"><input id="r-uni" type="text" maxlength="80" autocomplete="off" value="${esc(f.uni)}"><ul class="dd" id="r-udd" hidden></ul></div></div>
       <div class="q"><label class="lb" for="r-target">${esc(t("rTarget"))}<small>${esc(t("required"))}</small></label><div style="position:relative;min-width:0"><input id="r-target" type="text" maxlength="200" autocomplete="off" value="${esc(f.target)}"><ul class="dd" id="r-pdd" hidden></ul></div></div>
-      <div class="q"><span class="lb">${esc(t("rScope"))}<small>${esc(t("required"))}</small></span><div>${chips("r-scope", Object.keys(SC), f.scope, k => SC[k])}
-        <div id="r-snw" ${f.scope === "other" ? "" : "hidden"} style="margin-top:12px"><label class="lb" for="r-snote" style="display:block;margin-bottom:4px">${esc(t("rScopeNote"))}</label><textarea id="r-snote" class="ruled" maxlength="300" rows="1">${esc(f.scopeNote)}</textarea></div></div></div>
+      <div class="q"><span class="lb">${esc(t("rScope"))}<small>${esc(t("required"))}・${esc(t("multiOk"))}</small></span><div>${multiChips("r-scope", Object.keys(SC), f.scopes, k => SC[k])}
+        <div id="r-snw" ${f.scopes.includes("other") ? "" : "hidden"} style="margin-top:12px"><label class="lb" for="r-snote" style="display:block;margin-bottom:4px">${esc(t("rScopeNote"))}</label><textarea id="r-snote" class="ruled" maxlength="300" rows="1">${esc(f.scopeNote)}</textarea></div></div></div>
       <div class="q"><label class="lb" for="r-reason">${esc(t("rReason"))}<small>${esc(t("required"))}</small></label><textarea id="r-reason" class="ruled" maxlength="1000" rows="1">${esc(f.reason)}</textarea></div>
-      <div class="q"><span class="lb">${esc(t("confirm"))}<small>${esc(t("required"))}</small></span><label class="agree"><input type="checkbox" id="r-agree" ${f.agree ? "checked" : ""}>${esc(t("rAgree"))}</label></div>
+      <div class="q qc"><span class="lb">${esc(t("confirm"))}<small>${esc(t("required"))}</small></span><label class="agree"><input type="checkbox" id="r-agree" ${f.agree ? "checked" : ""}>${esc(t("rAgree"))}</label></div>
     </div>
     <div class="row"><button class="btn solid" type="submit" id="r-sub">${esc(t("send"))}</button><span class="msg" id="r-msg"></span></div>
   </form>`;
   bindChoice("r-role", v => (f.role = v), true);
-  bindChoice("r-scope", v => { f.scope = v; $("#r-snw").hidden = v !== "other"; if (v === "other") $("#r-snote").focus(); }, true);
+  bindMulti("r-scope", list => { const had = f.scopes.includes("other"); f.scopes = list; $("#r-snw").hidden = !list.includes("other"); if (!had && list.includes("other")) $("#r-snote").focus(); });
   for (const [id, k] of [["r-name", "name"], ["r-reason", "reason"], ["r-snote", "scopeNote"]]) $("#" + id).oninput = e => { f[k] = e.target.value; f.started = true; };
   // 大学：一覧から候補を出す（一覧にない名前もそのまま送れる）
   const ui = $("#r-uni"), udd = $("#r-udd"), pi = $("#r-target"), pdd = $("#r-pdd");
@@ -1287,13 +1306,13 @@ function renderRemoval(app, pid) {
     if (!f.uni.trim()) return setMsg(t("eRUni"), 1);
     // 対象は、登録されている先生を候補から選んだときだけ（知らない先生への依頼は受け付けない）
     if (!f.pid) return setMsg(t("eRTargetPick"), 1);
-    if (!f.scope) return setMsg(t("eRScope"), 1);
-    if (f.scope === "other" && !f.scopeNote.trim()) return setMsg(t("eRScopeNote"), 1);
+    if (!f.scopes.length) return setMsg(t("eRScope"), 1);
+    if (f.scopes.includes("other") && !f.scopeNote.trim()) return setMsg(t("eRScopeNote"), 1);
     if (!f.reason.trim()) return setMsg(t("eRReason"), 1);
     if (!f.agree) return setMsg(t("eRAgree"), 1);
     S.busy = true; $("#r-sub").disabled = true;
     const prof = f.pid;
-    const { error } = await sb.from("removal_requests").insert({ user_id: S.MYID, name: f.name.trim().slice(0, 60), university: f.uni.trim().slice(0, 80), role: f.role, scope: f.scope, scope_note: f.scope === "other" ? f.scopeNote.trim().slice(0, 300) : null, target: f.target.trim().slice(0, 200), reason: f.reason.trim().slice(0, 1000), email: String((S.ME && S.ME.email) || "").slice(0, 120), professor_id: prof && /^[0-9a-f-]{36}$/.test(prof) ? prof : null });
+    const { error } = await sb.from("removal_requests").insert({ user_id: S.MYID, name: f.name.trim().slice(0, 60), university: f.uni.trim().slice(0, 80), role: f.role, scope: f.scopes[0], scopes: f.scopes, scope_note: f.scopes.includes("other") ? f.scopeNote.trim().slice(0, 300) : null, target: f.target.trim().slice(0, 200), reason: f.reason.trim().slice(0, 1000), email: String((S.ME && S.ME.email) || "").slice(0, 120), professor_id: prof && /^[0-9a-f-]{36}$/.test(prof) ? prof : null });
     S.busy = false;
     if (error) { $("#r-sub").disabled = false; return setMsg(t("reportFail"), 1); }
     f.done = true; invalidate("me", "admin"); render(); window.scrollTo(0, 0); toast(t("removalSent"));
@@ -1571,6 +1590,9 @@ function renderFaculty(app) {
       <div class="row"><a class="btn" href="#login">${esc(t("loginBtn"))}</a><a class="btn solid" href="#signup">${esc(t("signupBtn"))}</a></div></section>`;
     return;
   }
+  // 申請を送った直後と、コードの確認が終わった直後は、読み込みを待たずにすぐ画面を出す
+  if (S.claimStep && S.claimLocal) return renderClaimCode(app, head, S.claimLocal);
+  if (S.claimDoneLocal) { app.innerHTML = head + perks + `<div class="notice"><b>${esc(t("claimPending"))}</b></div>`; return; }
   const vps = myVerified(), claims = need("myclaims", L.myClaims);
   if (vps === undefined || claims === undefined) { app.innerHTML = head + LOADING(); return; }
   if (Array.isArray(vps) && vps.length) {
@@ -1588,7 +1610,6 @@ function renderFaculty(app) {
   }
   const c = Array.isArray(claims) ? claims[0] : null;
   if (c && c.status === "pending" && c.email_verified_at) { app.innerHTML = head + perks + `<div class="notice"><b>${esc(t("claimPending"))}</b></div>`; return; }
-  if (c && c.status === "pending" && S.claimStep) return renderClaimCode(app, head, c);
   if (!S.form || S.form.kind !== "claim") {
     S.form = { kind: "claim", uni: S.lastUni || "", pid: "", pq: "", email: "", title: "", agree: false };
     // メールアドレスを変えるときは、前の申請の大学・ページを引き継ぐ
@@ -1604,7 +1625,7 @@ function renderFaculty(app) {
       <div class="q"><label class="lb" for="c-prof">${esc(t("cProf"))}<small>${esc(t("required"))}</small></label><div style="position:relative;min-width:0"><input id="c-prof" type="text" autocomplete="off" value="${esc(f.pq)}"><ul class="dd" id="c-dd" hidden></ul></div></div>
       <div class="q"><label class="lb" for="c-title">${esc(t("cTitle"))}<small>${esc(t("optional"))}</small></label><input id="c-title" type="text" maxlength="40" value="${esc(f.title)}"></div>
       <div class="q"><label class="lb" for="c-email">${esc(t("cEmail"))}<small>${esc(t("required"))}</small></label><div><input id="c-email" type="email" maxlength="120" autocomplete="email" value="${esc(f.email)}"></div></div>
-      <div class="q"><span class="lb">${esc(t("confirm"))}<small>${esc(t("required"))}</small></span><label class="agree"><input type="checkbox" id="c-agree" ${f.agree ? "checked" : ""}>${esc(t("cAgree"))}</label></div>
+      <div class="q qc"><span class="lb">${esc(t("confirm"))}<small>${esc(t("required"))}</small></span><label class="agree"><input type="checkbox" id="c-agree" ${f.agree ? "checked" : ""}>${esc(t("cAgree"))}</label></div>
     </div>
     <div class="row"><button class="btn solid" type="submit" id="c-sub">${esc(t("claimSend"))}</button><span class="msg" id="c-msg"></span></div>
   </form></section>`;
@@ -1627,6 +1648,7 @@ function renderFaculty(app) {
   pi.oninput = () => { f.pq = pi.value; f.pid = ""; f.started = true; showC(); }; pi.onblur = () => (dd.hidden = true); kbNav(pi, dd, showC);
   $("#c-email").oninput = e => (f.email = e.target.value); $("#c-title").oninput = e => (f.title = e.target.value);
   $("#c-agree").onchange = e => (f.agree = e.target.checked);
+  if (S.claimErr) { const m = $("#c-msg"); m.textContent = S.claimErr; m.classList.add("ng"); S.claimErr = ""; }
   $("#cf").onsubmit = async e => {
     e.preventDefault(); if (S.busy) return;
     const msg = $("#c-msg"), setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
@@ -1634,21 +1656,27 @@ function renderFaculty(app) {
     if (!f.pid) return setMsg(t("eCProf"), 1);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) return setMsg(t("eCEmail"), 1);
     if (!f.agree) return setMsg(t("eCAgree"), 1);
-    S.busy = true; $("#c-sub").disabled = true;
-    try {
-      await api("claim-start", { universityId: f.uni, professorId: f.pid, email: f.email.trim().slice(0, 120), title: f.title.trim().slice(0, 40), lang: S.LANG });
-    } catch (er) { S.busy = false; $("#c-sub").disabled = false; return setMsg(claimErrText(er), 1); }
-    // 入力した内容は残しておき、確認コードの画面へ。ブラウザの「戻る」で入力画面に戻れるように履歴を1つ足す
-    S.busy = false; S.claimStep = true; S.codeSentAt = Date.now();
+    // 待たせないよう、送信の返事を待たずに確認コードの画面へ切り替える（失敗したら入力画面に戻して理由を出す）。
+    // 入力した内容は残しておき、ブラウザの「戻る」で入力画面に戻れるように履歴を1つ足す
+    S.busy = true; S.claimStep = true; S.claimLocal = { id: null, email: f.email.trim(), sending: true };
     try { history.pushState({ ...(history.state || {}), claimCode: true }, ""); } catch {}
-    invalidate("myclaims"); toast(t("claimSent")); render();
+    window.scrollTo(0, 0); render();
+    try {
+      const res = await api("claim-start", { universityId: f.uni, professorId: f.pid, email: f.email.trim().slice(0, 120), title: f.title.trim().slice(0, 40), lang: S.LANG });
+      S.busy = false; S.codeSentAt = Date.now();
+      if (S.claimStep) { S.claimLocal = { id: res.claimId, email: res.email || f.email.trim() }; render(); }
+    } catch (er) {
+      S.busy = false; const back = S.claimStep; S.claimStep = false; S.claimLocal = null; S.claimErr = claimErrText(er);
+      if (back && history.state && history.state.claimCode) { ignorePop++; history.back(); }
+      render();
+    }
   };
 }
 const claimErrText = e => { const c = e && e.code; return c === "code_wrong" ? t("codeWrong", e.left ?? 0) : (t("claimErr")[c] || errText(e)); };
 /* 本人確認：メールで届いた6桁のコードを入力する */
 function renderClaimCode(app, head, c) {
   app.innerHTML = `${head}<section class="facbox"><h2>${esc(t("cCodeTitle"))}</h2>
-  <div class="faclead codelead"><p id="cc-lead"></p><p>${esc(t("cCodeHow"))}</p><p class="small sub">${esc(t("cCodeSpam"))}</p></div>
+  <div class="faclead codelead"><p id="cc-lead"></p><p>${esc(t("cCodeHow"))}</p><p>${esc(t("cCodeSpam"))}</p></div>
   <form id="ccf" class="codebox" novalidate>
     <label class="lb" for="cc-code">${esc(t("cCodeL"))}</label>
     <div class="coderow"><input id="cc-code" class="box codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" spellcheck="false"><button class="btn solid" type="submit" id="cc-sub">${esc(t("cCodeBtn"))}</button><button type="button" class="linkbtn" id="cc-resend"></button></div>
@@ -1656,19 +1684,20 @@ function renderClaimCode(app, head, c) {
   </form></section>`;
   // メールアドレスは途中で折り返さないよう、1つのまとまりとして入れる
   const lead = $("#cc-lead"), em = document.createElement("b"); em.className = "nobr"; em.textContent = c.email;
-  lead.append(em, document.createTextNode(t("cCodeSentTail")));
+  lead.append(em, document.createTextNode(t(c.sending ? "cCodeSending" : "cCodeSentTail")));
   const inp = $("#cc-code"), msg = $("#cc-msg"), rs = $("#cc-resend"), setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
-  inp.oninput = () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 6); if (inp.value.length === 6) $("#ccf").requestSubmit(); };
+  inp.oninput = () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 6); if (inp.value.length === 6 && c.id) $("#ccf").requestSubmit(); };
   inp.focus({ preventScroll: true });
-  // 再送は60秒あけてから
+  // 再送は30秒あけてから（短い間に何通も送られないように）
   const tick = () => {
     if (!rs.isConnected) return;
-    const left = Math.ceil(((S.codeSentAt || 0) + 60e3 - Date.now()) / 1000);
+    const left = c.sending ? 30 : Math.ceil(((S.codeSentAt || 0) + 30e3 - Date.now()) / 1000);
     rs.disabled = left > 0; rs.textContent = left > 0 ? t("cResendIn", left) : t("cResend");
-    if (left > 0) setTimeout(tick, 1000);
+    if (left > 0 && !c.sending) setTimeout(tick, 1000);
   };
   tick();
   rs.onclick = async () => {
+    if (!c.id) return;
     rs.disabled = true;
     try { await api("claim-start", { resend: true, claimId: c.id, lang: S.LANG }); S.codeSentAt = Date.now(); toast(t("cResent")); setMsg(""); }
     catch (er) { setMsg(claimErrText(er), 1); }
@@ -1676,11 +1705,15 @@ function renderClaimCode(app, head, c) {
   };
   $("#ccf").onsubmit = async e => {
     e.preventDefault(); if (S.busy) return;
+    if (!c.id) return setMsg(t("cStillSending"));
     if (!/^\d{6}$/.test(inp.value)) return setMsg(t("eCode"), 1);
     S.busy = true; $("#cc-sub").disabled = true;
     try { await api("claim-verify", { claimId: c.id, code: inp.value }); }
     catch (er) { S.busy = false; $("#cc-sub").disabled = false; inp.select(); return setMsg(claimErrText(er), 1); }
-    S.busy = false; invalidate("myclaims"); toast(t("cCodeOk")); render();
+    // 確認できたら、すぐに「審査中」の表示へ（読み込みは裏で）
+    S.busy = false; S.claimStep = false; S.claimLocal = null; S.claimDoneLocal = true;
+    if (history.state && history.state.claimCode) { ignorePop++; history.back(); }
+    invalidate("myclaims"); toast(t("cCodeOk")); render();
   };
 }
 
@@ -1704,11 +1737,10 @@ async function snapOf(kind, id) {
 async function logAdmin(kind, id, action, snap, extra) {
   if (!kind) return;
   const R = t("reasons");
-  const { data: reps } = await sb.from("reports").select("reason,note").eq("kind", kind).eq("target_id", id);
+  const { data: reps } = await sb.from("reports").select("reason,reasons,note").eq("kind", kind).eq("target_id", id);
   const list = reps || [];
-  const reasons = [extra, ...list.map(r => (R[r.reason] || r.reason) + (r.note ? `：${r.note}` : ""))].filter(Boolean).join(" / ").slice(0, 1000);
+  const reasons = [extra, ...list.map(r => (r.reasons || [r.reason]).map(k => R[k] || k).join("・") + (r.note ? `：${r.note}` : ""))].filter(Boolean).join(" / ").slice(0, 1000);
   await sb.from("admin_log").insert({ kind, target_id: id, action, title: String(snap.title || "").slice(0, 300), body: String(snap.body || "").slice(0, 2000), n_reports: list.length, reasons: reasons || null });
-  if (list.length) await sb.from("reports").delete().eq("kind", kind).eq("target_id", id);
 }
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-ahide]"); if (!b || !S.ISADMIN) return;
@@ -1718,14 +1750,11 @@ document.addEventListener("click", async e => {
   const shown = table === "professors" || table === "universities" ? "active" : "published";
   const { error } = await sb.from(table).update({ status: on === "1" ? "hidden" : shown }).eq("id", id);
   if (error) return toast(t("reportFail"));
-  // 先生のページを非表示にしたときは、その先生への未対応の削除依頼もまとめて対応済みにし、理由を記録に残す
+  // 先生のページを非表示にしたときは、その先生への削除依頼の理由も記録に残す（対応済みにするかは管理者が決める）
   let extra = "";
   if (on === "1" && table === "professors") {
     const { data: rqs } = await sb.from("removal_requests").select("id,reason").eq("professor_id", id).eq("status", "open");
-    if (rqs && rqs.length) {
-      extra = rqs.map(r => `${t("removalTitle")}：${String(r.reason || "").slice(0, 200)}`).join(" / ");
-      await sb.from("removal_requests").update({ status: "done" }).in("id", rqs.map(r => r.id));
-    }
+    if (rqs && rqs.length) extra = rqs.map(r => `${t("removalTitle")}：${String(r.reason || "").slice(0, 200)}`).join(" / ");
   }
   if (kind) await logAdmin(kind, id, on === "1" ? "hidden" : "restored", snap, extra);
   invalidate("admin", "revs", "school", "exams", "profs", "prof", "unis", "myrep");
@@ -1748,14 +1777,6 @@ document.addEventListener("click", async e => {
   await logAdmin(kind, id, "deleted", snap);
   invalidate("admin", "revs", "school", "exams", "profs", "prof", "myrev", "mysr", "me", "myrep");
   toast(t("deleted")); render();
-});
-/* 管理者用：問題のない投稿は「問題なし」として記録し、通報を片付ける */
-document.addEventListener("click", async e => {
-  const b = e.target.closest("[data-rdis]"); if (!b || !S.ISADMIN) return;
-  const [kind, id] = b.dataset.rdis.split("|");
-  if (!(await askConfirm({ title: t("cfDismiss"), body: t("cfDismissBody"), ok: t("dismissRep"), danger: false }))) return;
-  await logAdmin(kind, id, "kept", await snapOf(kind, id));
-  invalidate("admin", "myrep"); toast(t("dismissed")); render();
 });
 
 /* 自分が追加した先生・大学の削除（ほかの人のレビューなどがある場合は削除依頼で対応） */
@@ -1789,14 +1810,25 @@ async function loadMe() {
   const [rv, sc, ex, pf, un, rp, rr] = await Promise.all([
     q("reviews", "id,professor_id,course,quality,status,created_at"), q("school_ratings", "id,university_id,status,created_at,rep,loc,car,fac,net,food,club,life,safe,happy"),
     q("exams", "id,professor_id,course,year,status,created_at"), mePage("professors", 0), mePage("universities", 0),
-    sb.from("reports").select("id", { count: "exact", head: true }).eq("user_id", S.MYID), q("removal_requests", "id,name,target,scope,status,created_at,professor_id"),
+    q("reports", "id,kind,target_id,reason,reasons,status,created_at"), q("removal_requests", "id,name,target,scope,scopes,status,created_at,professor_id"),
   ]);
   for (const x of [rv, sc, ex, pf, un, rp, rr]) if (x.error) throw x.error;
-  const pids = [...new Set([...rv.data, ...ex.data].map(r => r.professor_id))];
+  // 通報した投稿の見出し（公開中のものだけ読める。非表示・削除済みは「見られない投稿」と出す）
+  const repIds = k => [...new Set(rp.data.filter(r => r.kind === k).map(r => r.target_id))];
+  const [rtR, rtE, rtS] = await Promise.all([
+    repIds("review").length ? sb.from("reviews_public").select("id,professor_id,course").in("id", repIds("review")) : { data: [] },
+    repIds("exam").length ? sb.from("exams_public").select("id,professor_id,course").in("id", repIds("exam")) : { data: [] },
+    repIds("school").length ? sb.from("school_ratings_public").select("id,university_id").in("id", repIds("school")) : { data: [] },
+  ]);
+  const repT = {};
+  (rtR.data || []).forEach(r => (repT["review|" + r.id] = { pid: r.professor_id, course: r.course }));
+  (rtE.data || []).forEach(r => (repT["exam|" + r.id] = { pid: r.professor_id, course: r.course }));
+  (rtS.data || []).forEach(r => (repT["school|" + r.id] = { uni: r.university_id }));
+  const pids = [...new Set([...rv.data, ...ex.data, ...Object.values(repT)].map(r => r.pid || r.professor_id).filter(Boolean))];
   const names = {};
   const chunks = []; for (let i = 0; i < pids.length; i += 200) chunks.push(pids.slice(i, i + 200));
   (await Promise.all(chunks.map(c => sb.from("professors").select("id,name,name_en").in("id", c)))).forEach(({ data }) => (data || []).forEach(p => (names[p.id] = { name: p.name || "", en: p.name_en || "" })));
-  return { rv: rv.data, sc: sc.data, ex: ex.data, pf: pf.data, nPf: pf.count ?? pf.data.length, un: un.data, nUn: un.count ?? un.data.length, nRep: rp.count || 0, nRem: rr.data.length, rems: rr.data, names };
+  return { rv: rv.data, sc: sc.data, ex: ex.data, pf: pf.data, nPf: pf.count ?? pf.data.length, un: un.data, nUn: un.count ?? un.data.length, nRep: rp.data.length, reps: rp.data, repT, nRem: rr.data.length, rems: rr.data, names };
 }
 const ME_PAGE = 100;
 function mePage(tb, from) {
@@ -1825,6 +1857,15 @@ function renderMe(app) {
   const addedList = (tb, items, total) => total <= 20 ? mlist(items.map(addedRow[tb]))
     : `<div class="mesearch"><input type="search" data-msearch="${tb}" maxlength="60" aria-label="${esc(t("meSearchL"))}"><span class="sub small" data-mnote="${tb}">${esc(t("meLatest5"))}</span></div><ul class="melist" data-mlist="${tb}">${items.slice(0, ML).map(addedRow[tb]).join("")}</ul>`;
   const pn = id => { const x = d.names[id]; return x ? pName(x) : "—"; };
+  const KN = { review: t("kindReview"), school: t("kindSchool"), exam: t("kindExam"), reply: t("replyFrom") };
+  const stMark = done => `<span class="mark ${done ? "ok" : "warn"}">${esc(done ? t("stDone") : t("stOpen"))}</span>`;
+  const reqRows = [
+    ...(d.reps || []).map(r => { const tg = d.repT[r.kind + "|" + r.target_id];
+      const label = tg ? (tg.uni ? uName(uniById(tg.uni)) : `${pn(tg.pid)}　${tg.course}`) : t("repGone");
+      const href = tg ? (tg.uni ? "#school." + tg.uni : "#p." + tg.pid) : "";
+      return { at: r.created_at, done: r.status === "done", html: `<li>${href ? `<a href="${href}">${esc(label)}</a>` : `<span>${esc(label)}</span>`}<span class="sub small">${esc(t("report"))}・${esc(KN[r.kind] || "")}・${fmtDate(r.created_at)}</span>${stMark(r.status === "done")}</li>` }; }),
+    ...d.rems.map(r => ({ at: r.created_at, done: r.status === "done", html: `<li>${r.professor_id ? `<a href="#p.${esc(r.professor_id)}">${esc(str(r.target, 60))}</a>` : `<span>${esc(str(r.target, 60))}</span>`}<span class="sub small">${esc(t("removalTitle"))}・${esc((r.scopes || [r.scope]).map(k => (t("scopes") || {})[k] || "").join("・"))}・${fmtDate(r.created_at)}</span>${stMark(r.status === "done")}</li>` })),
+  ].sort((a, b) => (a.done - b.done) || (a.at < b.at ? 1 : -1)).map(x => x.html);
   const hiddenMark = r => (r.status === "hidden" ? `・<span class="sub">${esc(t("adminHidden"))}</span>` : "");
   const me = S.ME || {}, google = me.provider === "google";
   const prov = google ? t("meLoginGoogle") : t("meLoginEmail");
@@ -1839,7 +1880,7 @@ function renderMe(app) {
     <dt>${esc(t("meLoginBy"))}</dt><dd>${esc(prov)}</dd>
     <dt>${esc(t("meSince"))}</dt><dd>${esc(me.created ? fmtDate(me.created) : "—")}</dd>
     <dt>${esc(t("meLast"))}</dt><dd>${esc(dt(me.last))}</dd>
-    ${c ? `<dt>${esc(t("meClaim"))}</dt><dd>${esc(c.status === "pending" && !c.email_verified_at ? t("stPendingMail") : ST[c.status] || "")}</dd>` : ""}
+    ${c && !(c.status === "pending" && !c.email_verified_at) ? `<dt>${esc(t("meClaim"))}</dt><dd>${esc(ST[c.status] || "")}</dd>` : ""}
   </dl></section>
   <section class="mesec"><h2>${esc(t("meStats"))}</h2><div class="mestats">${stat(d.rv.length, t("meReviews"))}${stat(d.sc.length, t("meSchools"))}${stat(d.ex.length, t("meExams"))}${stat(d.nPf, t("meAddedProfs"))}${stat(d.nUn, t("meAddedUnis"))}</div></section>
   ${sec(t("meReviews"), d.rv.length, d.rv.length ? mlist(d.rv.map(r => `<li><a href="#p.${esc(r.professor_id)}">${esc(pn(r.professor_id))}</a><span class="sub small">${esc(r.course)}・${Number(r.quality).toFixed(1)}・${fmtDate(r.created_at)}${hiddenMark(r)}</span><button class="del" data-mdel="review|${esc(r.id)}">${esc(t("del"))}</button></li>`)) : none)}
@@ -1847,7 +1888,7 @@ function renderMe(app) {
   ${sec(t("meExams"), d.ex.length, d.ex.length ? mlist(d.ex.map(x => `<li><a href="#p.${esc(x.professor_id)}">${esc(pn(x.professor_id))}</a><span class="sub small">${esc(x.course)}・${x.year}${hiddenMark(x)}</span><button class="del" data-mdel="exam|${esc(x.id)}">${esc(t("del"))}</button></li>`)) : none)}
   ${sec(t("meAddedUnis"), d.nUn, d.un.length ? addedList("universities", d.un, d.nUn) : none)}
   ${sec(t("meAddedProfs"), d.nPf, d.pf.length ? addedList("professors", d.pf, d.nPf) : none)}
-  ${sec(t("meRequests"), d.nRep + d.nRem, `<p class="small">${esc(t("meReported", d.nRep))}　${esc(t("meRemovals", d.nRem))}</p>${d.rems.length ? `<ul class="melist">${[...d.rems].sort((a, b) => (a.status === "done") - (b.status === "done")).map(r => `<li>${r.professor_id ? `<a href="#p.${esc(r.professor_id)}">${esc(str(r.target, 60))}</a>` : `<span>${esc(str(r.target, 60))}</span>`}<span class="sub small">${esc((t("scopes") || {})[r.scope] || "")}・${fmtDate(r.created_at)}</span><span class="mark ${r.status === "done" ? "ok" : "warn"}">${esc(r.status === "done" ? t("stDone") : t("stOpen"))}</span></li>`).join("")}</ul>` : ""}`)}
+  ${sec(t("meRequests"), d.nRep + d.nRem, `<p class="small">${esc(t("meReported", d.nRep))}　${esc(t("meRemovals", d.nRem))}</p>${d.nRep + d.nRem ? mlist(reqRows) : ""}`)}
   <section class="mesec danger"><h2>${esc(t("leaveTitle"))}</h2><div class="mebtn"><button class="btn" id="me-leave">${esc(t("leave"))}</button></div></section>
   <section class="mesec"><h2>${esc(t("signOut"))}</h2><div class="mebtn"><button class="btn" id="me-out">${esc(t("signOut"))}</button></div></section>`;
   $("#me-name").textContent = (S.ME && S.ME.name) || t("signedIn");
@@ -1964,67 +2005,154 @@ function openLeave() {
    =================================================================== */
 async function loadAdmin() {
   const [rep, rem, cl, lg, hp, hr, hs, he] = await Promise.all([
-    sb.from("reports").select("*").order("created_at", { ascending: false }).limit(500),
-    sb.from("removal_requests").select("*").order("status", { ascending: false }).order("created_at", { ascending: false }).limit(300),
-    sb.from("faculty_claims").select("*").order("created_at", { ascending: false }).limit(200),
-    sb.from("admin_log").select("*").order("created_at", { ascending: false }).limit(200),
+    sb.from("reports").select("*").order("created_at", { ascending: false }).limit(1000),
+    sb.from("removal_requests").select("*").order("created_at", { ascending: false }).limit(500),
+    // 本人確認は、確認コードの入力まで終わった申請だけ（途中の申請は管理画面に出さない）
+    sb.from("faculty_claims").select("*").not("email_verified_at", "is", null).order("created_at", { ascending: false }).limit(300),
+    sb.from("admin_log").select("*").order("created_at", { ascending: false }).limit(1000),
     sb.from("professors").select("id,name,name_en,university_id,dept").eq("status", "hidden").order("name").limit(500),
     sb.from("reviews").select("id,professor_id,course,body").eq("status", "hidden").limit(300),
     sb.from("school_ratings").select("id,university_id,body").eq("status", "hidden").limit(300),
     sb.from("exams").select("id,professor_id,course,memo").eq("status", "hidden").limit(300),
   ]);
   for (const x of [rep, rem, cl, lg, hp, hr, hs, he]) if (x.error) throw x.error;
-  // 削除依頼の対象の先生が、いま表示中か非表示か
   const rpids = [...new Set(rem.data.map(r => r.professor_id).filter(Boolean))], pst = {};
   if (rpids.length) ((await sb.from("professors").select("id,status").in("id", rpids)).data || []).forEach(p => (pst[p.id] = p.status));
   const ids = k => [...new Set(rep.data.filter(r => r.kind === k).map(r => r.target_id))];
   const get = async (tb, cols, list) => (list.length ? (await sb.from(tb).select(cols).in("id", list)).data || [] : []);
-  const [tr, ts, te, tp] = await Promise.all([
+  const [tr, ts, te] = await Promise.all([
     get("reviews", "id,professor_id,course,body,status", ids("review")), get("school_ratings", "id,university_id,body,status", ids("school")),
-    get("exams", "id,professor_id,course,memo,status", ids("exam")), Promise.resolve(null),
+    get("exams", "id,professor_id,course,memo,status", ids("exam")),
   ]);
   const pids = [...new Set([...tr, ...te, ...cl.data, ...rem.data, ...hr.data, ...he.data].map(r => r.professor_id).filter(Boolean))];
   const names = {};
   if (pids.length) ((await sb.from("professors").select("id,name,name_en").in("id", pids)).data || []).forEach(p => (names[p.id] = { name: p.name || "", en: p.name_en || "" }));
-  // 本人確認の申請がある先生のレビュー数（取り消した先生を削除してよいかの判断に使う）
   const cpids = [...new Set(cl.data.map(c => c.professor_id).filter(Boolean))], revN = {};
   if (cpids.length) ((await sb.from("reviews").select("professor_id").in("professor_id", cpids)).data || []).forEach(r => (revN[r.professor_id] = (revN[r.professor_id] || 0) + 1));
-  const targets = {};
-  tr.forEach(r => (targets["review|" + r.id] = { text: r.body, title: `${names[r.professor_id] ? pName(names[r.professor_id]) : ""}　${r.course}`, href: "#p." + r.professor_id, hidden: r.status === "hidden", table: "reviews" }));
-  ts.forEach(r => (targets["school|" + r.id] = { text: r.body || "", title: uName(uniById(r.university_id)), href: "#school." + r.university_id, hidden: r.status === "hidden", table: "school_ratings" }));
-  te.forEach(r => (targets["exam|" + r.id] = { text: r.memo || "", title: `${names[r.professor_id] ? pName(names[r.professor_id]) : ""}　${r.course}`, href: "#p." + r.professor_id, hidden: r.status === "hidden", table: "exams" }));
   const nm = pid => (names[pid] ? pName(names[pid]) : "");
-  const hiddenPosts = [
+  const targets = {};
+  tr.forEach(r => (targets["review|" + r.id] = { text: r.body, title: `${nm(r.professor_id)}　${r.course}`, href: "#p." + r.professor_id, hidden: r.status === "hidden", table: "reviews" }));
+  ts.forEach(r => (targets["school|" + r.id] = { text: r.body || "", title: uName(uniById(r.university_id)), href: "#school." + r.university_id, hidden: r.status === "hidden", table: "school_ratings" }));
+  te.forEach(r => (targets["exam|" + r.id] = { text: r.memo || "", title: `${nm(r.professor_id)}　${r.course}`, href: "#p." + r.professor_id, hidden: r.status === "hidden", table: "exams" }));
+  const hidden = [
+    ...hp.data.map(p => ({ id: p.id, kind: "prof", table: "professors", title: `${pName({ name: p.name || "", en: p.name_en || "" })}（${uName(uniById(p.university_id))} ${p.dept || ""}）`, text: "", href: "#p." + p.id })),
     ...hr.data.map(r => ({ id: r.id, kind: "review", table: "reviews", title: `${nm(r.professor_id)}　${r.course}`, text: r.body || "", href: "#p." + r.professor_id })),
     ...hs.data.map(r => ({ id: r.id, kind: "school", table: "school_ratings", title: uName(uniById(r.university_id)), text: r.body || "", href: "#school." + r.university_id })),
     ...he.data.map(r => ({ id: r.id, kind: "exam", table: "exams", title: `${nm(r.professor_id)}　${r.course}`, text: r.memo || "", href: "#p." + r.professor_id })),
   ];
-  return { reports: rep.data, removals: rem.data, claims: cl.data, targets, log: lg.data, hiddenProfs: hp.data, hiddenPosts, pst, names, revN };
+  return { reports: rep.data, removals: rem.data, claims: cl.data, targets, log: lg.data, hidden, pst, names, revN };
 }
+/* 管理画面の部品：どの欄も同じ形のカードで表示する */
+const fmtDT = s => { if (!s) return ""; const d = new Date(s); return isNaN(d) ? "" : `${fmtDate(s)} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+const PERIOD = { all: 0, d1: 1, d7: 7, d30: 30 };
+function admFilter(key, list, getTime, getKind) {
+  const f = (S.admF || (S.admF = {}))[key] || (S.admF[key] = { kind: "all", period: "all", sort: "new" });
+  const since = PERIOD[f.period] ? Date.now() - PERIOD[f.period] * 864e5 : 0;
+  let out = list.filter(x => (f.kind === "all" || !getKind || getKind(x) === f.kind) && (!since || new Date(getTime(x)).getTime() >= since));
+  out = out.sort((a, b) => f.sort === "count" && a.n != null ? b.n - a.n || new Date(getTime(b)) - new Date(getTime(a)) : (new Date(getTime(b)) - new Date(getTime(a))) * (f.sort === "old" ? -1 : 1));
+  return out;
+}
+function admTools(key, kinds, withCount) {
+  const f = S.admF[key];
+  const sel = (name, opts) => `<label class="admsel"><span>${esc(t("admF_" + name))}</span><select data-admf="${key}|${name}">${opts.map(([v, l]) => `<option value="${v}" ${f[name] === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
+  return `<div class="admtools">${kinds ? sel("kind", [["all", t("admAll")], ...kinds]) : ""}${sel("period", [["all", t("admAll")], ["d1", t("admD1")], ["d7", t("admD7")], ["d30", t("admD30")]])}${sel("sort", [["new", t("admNew")], ["old", t("admOld")], ...(withCount ? [["count", t("admMany")]] : [])])}</div>`;
+}
+const admCard = ({ st, stCls, kind, title, href, meta, body, rows, warn, acts }) => `<article class="adc">
+  <div class="adc-h">${st ? `<span class="mk2 ${stCls || ""}">${esc(st)}</span>` : ""}${kind ? `<span class="adc-k">${esc(kind)}</span>` : ""}${href ? `<a href="${href}">${esc(title || "—")}</a>` : `<span>${esc(title || "—")}</span>`}</div>
+  ${meta ? `<div class="adc-m">${meta}</div>` : ""}
+  ${body ? `<p class="adc-b">${esc(body)}</p>` : ""}
+  ${rows && rows.length ? `<dl class="adc-d">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>` : ""}
+  ${warn ? `<div class="adc-w">${esc(warn)}</div>` : ""}
+  ${acts ? `<div class="adc-a">${acts}</div>` : ""}
+</article>`;
 function renderAdmin(app) {
   if (!S.ISADMIN) { app.innerHTML = `<div class="notice"><b>${esc(t("adminOnly"))}</b></div>`; return; }
   const d = need("admin", loadAdmin);
   if (d === undefined) { app.innerHTML = LOADING(); return; }
   if (isErr(d)) { app.innerHTML = LOADFAIL(); return; }
-  const R = t("reasons"), K = { review: t("kindReview"), school: t("kindSchool"), exam: t("kindExam"), reply: t("replyFrom") };
+  const R = t("reasons"), K = { review: t("kindReview"), school: t("kindSchool"), exam: t("kindExam"), reply: t("replyFrom"), prof: t("adminProfPage") };
+  const RO = t("roles"), SC = t("scopes"), ST = { pending: t("stPending"), approved: t("stApproved"), rejected: t("stRejected") };
+  const AC = { hidden: t("acHidden"), deleted: t("acDeleted"), kept: t("acKept"), restored: t("acRestored") };
+  S.admTab = S.admTab || {}; S.admF = S.admF || {};
+  const tabOf = k => (S.admTab[k] || "open");
+  const tabs = (k, title, items) => `<h2 class="admh">${esc(title)}</h2><div class="tabs admtabs" role="tablist">${items.map(([v, l, n]) => `<button role="tab" data-admtab="${k}|${v}" aria-selected="${tabOf(k) === v}">${esc(l)} ${n}</button>`).join("")}</div>`;
+  const none = k => `<div class="notice adc-none">${esc(t(k))}</div>`;
+  const logOf = (kind, id) => d.log.filter(l => l.target_id === id && (!kind || l.kind === kind));
+  const history = list => list.length ? list.slice().reverse().map(l => `${esc(AC[l.action] || l.action)}（${fmtDT(l.created_at)}）`).join("　→　") : "";
+
+  // ---- 本人確認（確認コードの入力まで終わった申請だけ） ----
+  const clOpen = d.claims.filter(c => c.status === "pending"), clDone = d.claims.filter(c => c.status !== "pending");
+  const clList = admFilter("claims", tabOf("claims") === "done" ? clDone : clOpen, c => c.created_at);
+  const claimsHTML = clList.length ? clList.map(c => { const u = uniById(c.university_id), n = d.names[c.professor_id]; return admCard({
+    st: ST[c.status], stCls: c.status === "approved" ? "ok" : c.status === "pending" ? "warn" : "",
+    title: `${n ? pName(n) : "—"}（${u ? uName(u) : ""}）`, href: "#p." + esc(c.professor_id),
+    meta: `${esc(t("admRecv"))} ${fmtDT(c.created_at)}${c.decided_at ? `　${esc(t("admDecided"))} ${fmtDT(c.decided_at)}` : ""}`,
+    rows: [[t("cEmail"), `<span class="sel">${esc(str(c.email, 120))}</span>`], ...(c.title ? [[t("cTitle"), esc(str(c.title, 40))]] : [])],
+    acts: c.status === "pending" ? `<button class="btn sm solid" data-cl="ok|${esc(c.id)}">${esc(t("approve"))}</button><button class="btn sm" data-cl="ng|${esc(c.id)}">${esc(t("reject"))}</button>`
+      : c.status === "approved" ? `<button class="btn sm danger" data-cl="ng|${esc(c.id)}">${esc(t("revokeApprove"))}</button>`
+      : `<button class="btn sm" data-cl="ok|${esc(c.id)}">${esc(t("approve"))}</button>${n ? (d.revN[c.professor_id] ? `<span class="sub small">${esc(t("cantDelHasRev", d.revN[c.professor_id]))}</span>` : `<button class="btn sm danger" data-pdel="${esc(c.professor_id)}">${esc(t("delProf"))}</button>`) : ""}`,
+  }); }).join("") : none(tabOf("claims") === "done" ? "admNoneDone" : "noClaims");
+
+  // ---- 通報（投稿ごとにまとめる。未対応・対応済みは管理者が決める） ----
   const groups = {};
   for (const r of d.reports) { const k = r.kind + "|" + r.target_id; (groups[k] || (groups[k] = { kind: r.kind, id: r.target_id, list: [] })).list.push(r); }
-  const reps = Object.values(groups).sort((a, b) => b.list.length - a.list.length);
-  const RO = t("roles"), SC = t("scopes"), ST = { pending: t("stPending"), approved: t("stApproved"), rejected: t("stRejected") };
-  // 未対応と対応済みを分けて、対応済みが下にたまらないようにする
-  S.admTab = S.admTab || {};
-  const tabOf = k => (S.admTab[k] === "done" ? "done" : "open");
-  const split = (k, list, isOpen) => { const o = list.filter(isOpen), dn = list.filter(x => !isOpen(x)); return { o, dn, cur: tabOf(k) === "done" ? dn : o }; };
-  const admHead = (k, title, sp) => `<h2 class="admh">${esc(title)}</h2><div class="tabs admtabs" role="tablist"><button role="tab" data-admtab="${k}|open" aria-selected="${tabOf(k) === "open"}">${esc(t("admOpen"))} ${sp.o.length}</button><button role="tab" data-admtab="${k}|done" aria-selected="${tabOf(k) === "done"}">${esc(t("admDone"))} ${sp.dn.length}</button></div>`;
-  const CL = split("claims", d.claims, c => c.status === "pending");
-  // 対応すると通報は片付くので、残っている通報はすべて「対応待ち」。対応済みは記録から出す
-  const RP = { o: reps, dn: d.log, cur: tabOf("reports") === "done" ? d.log : reps };
-  const AC = { hidden: t("acHidden"), deleted: t("acDeleted"), kept: t("acKept"), restored: t("acRestored") };
-  // 同じ投稿の記録のうち、いちばん新しいものが「非表示」なら「表示に戻す」を出す
-  const latest = new Set(), seen = new Set();
-  for (const l of d.log) { const k = l.kind + "|" + l.target_id; if (!seen.has(k)) { seen.add(k); if (l.action === "hidden") latest.add(l.id); } }
-  const TB_OF = { review: "reviews", school: "school_ratings", exam: "exams", prof: "professors" };
-  const RM = split("removals", d.removals, r => r.status !== "done");
+  const all = Object.values(groups).map(g => {
+    g.n = g.list.length; g.open = g.list.some(r => r.status !== "done");
+    g.first = g.list.reduce((m, r) => (r.created_at < m ? r.created_at : m), g.list[0].created_at);
+    g.last = g.list.reduce((m, r) => (r.created_at > m ? r.created_at : m), g.list[0].created_at);
+    g.doneAt = g.list.reduce((m, r) => (r.done_at && (!m || r.done_at > m) ? r.done_at : m), null);
+    return g;
+  });
+  const rpOpen = all.filter(g => g.open), rpDone = all.filter(g => !g.open);
+  const rpList = admFilter("reports", tabOf("reports") === "done" ? rpDone : rpOpen, g => g.last, g => g.kind);
+  const reportsHTML = rpList.length ? rpList.map(g => {
+    const tg = d.targets[g.kind + "|" + g.id], lg = logOf(g.kind, g.id), snap = lg[0];
+    const acted = g.open && lg.some(l => l.created_at > g.first);
+    const state = !tg ? t("stGone") : tg.hidden ? t("stHiddenNow") : t("stShownNow");
+    const rows = [[t("admState"), `<span class="mk2 ${!tg || tg.hidden ? "warn" : "ok"}">${esc(state)}</span>`],
+      ...g.list.slice().sort((a, b) => (a.created_at < b.created_at ? -1 : 1)).map(r => [fmtDT(r.created_at), esc((r.reasons || [r.reason]).map(k => R[k] || k).join("・")) + (r.note ? `<br>${esc(str(r.note, 200))}` : "")]),
+      ...(lg.length ? [[t("admHistory"), history(lg)]] : [])];
+    return admCard({
+      st: g.open ? t("admOpen") : t("admDone"), stCls: g.open ? "warn" : "ok", kind: K[g.kind] || g.kind,
+      title: tg ? tg.title : snap ? snap.title : t("targetGone"), href: tg ? tg.href : "",
+      meta: `${esc(t("nReports", g.n))}　${esc(t("admRecv"))} ${fmtDT(g.last)}${g.doneAt && !g.open ? `　${esc(t("admDoneAt"))} ${fmtDT(g.doneAt)}` : ""}`,
+      body: tg ? tg.text : snap ? snap.body : "", rows,
+      warn: acted ? t("admForgot") : "",
+      acts: `${tg ? (tg.hidden ? adminHide(tg.table, g.id, null, true) : adminHide(tg.table, g.id)) : ""}${tg && TBL[g.kind] ? adminDel(g.kind, g.id) : ""}<button class="btn sm ${g.open ? "solid" : ""}" data-gst="${esc(g.kind)}|${esc(g.id)}|${g.open ? "done" : "open"}">${esc(g.open ? t("markDone") : t("markOpen"))}</button>`,
+    });
+  }).join("") : none(tabOf("reports") === "done" ? "admNoneDone" : "noReports");
+
+  // ---- 削除依頼 ----
+  const rmOpen = d.removals.filter(r => r.status !== "done"), rmDone = d.removals.filter(r => r.status === "done");
+  const rmList = admFilter("removals", tabOf("removals") === "done" ? rmDone : rmOpen, r => r.created_at, r => (r.scopes || [r.scope])[0]);
+  const removalsHTML = rmList.length ? rmList.map(r => {
+    const ps = r.professor_id ? d.pst[r.professor_id] : null, lg = r.professor_id ? logOf("prof", r.professor_id) : [];
+    const acted = r.status !== "done" && lg.some(l => l.created_at > r.created_at);
+    return admCard({
+      st: r.status === "done" ? t("admDone") : t("admOpen"), stCls: r.status === "done" ? "ok" : "warn", kind: (r.scopes || [r.scope]).map(k => SC[k] || k).join("・"),
+      title: str(r.target, 200), href: r.professor_id ? "#p." + esc(r.professor_id) : "",
+      meta: `${esc(t("admRecv"))} ${fmtDT(r.created_at)}${r.done_at && r.status === "done" ? `　${esc(t("admDoneAt"))} ${fmtDT(r.done_at)}` : ""}`,
+      body: str(r.reason, 1000),
+      rows: [[t("rName"), `${esc(str(r.name, 60))}（${esc(RO[r.role] || "")}）`], [t("rUni"), esc(str(r.university, 80))], ...(r.scope_note ? [[SC.other, esc(str(r.scope_note, 300))]] : []),
+        [t("rEmail"), `<span class="sel">${esc(str(r.email, 120))}</span>`], ...(ps ? [[t("admState"), `<span class="mk2 ${ps === "hidden" ? "warn" : "ok"}">${esc(ps === "hidden" ? t("stHiddenNow") : t("stShownNow"))}</span>`]] : []),
+        ...(lg.length ? [[t("admHistory"), history(lg)]] : [])],
+      warn: acted ? t("admForgot") : "",
+      acts: `${ps ? (ps === "hidden" ? adminHide("professors", r.professor_id, null, true) : adminHide("professors", r.professor_id, t("adminHidePage"))) : ""}<button class="btn sm ${r.status === "done" ? "" : "solid"}" data-rst="${esc(r.id)}|${r.status === "done" ? "open" : "done"}">${esc(r.status === "done" ? t("markOpen") : t("markDone"))}</button>`,
+    });
+  }).join("") : none(tabOf("removals") === "done" ? "admNoneDone" : "noRemovals");
+
+  // ---- 非表示にしたもの（種類ごとに切り替え） ----
+  const HK = [["prof", t("adminProfPage")], ["review", t("kindReview")], ["school", t("kindSchool")], ["exam", t("kindExam")]];
+  if (!HK.some(([k]) => k === tabOf("hidden"))) S.admTab.hidden = "prof";
+  const hdAll = d.hidden.map(h => { const lg = logOf(h.kind, h.id).find(l => l.action === "hidden"); return { ...h, at: lg ? lg.created_at : "", lg }; });
+  const hdList = admFilter("hidden", hdAll.filter(h => h.kind === tabOf("hidden")), h => h.at || "1970-01-01");
+  const hiddenHTML = hdList.length ? hdList.map(h => admCard({
+    st: t("stHiddenNow"), stCls: "warn", kind: K[h.kind], title: h.title, href: h.href,
+    meta: h.at ? `${esc(t("admHiddenAt"))} ${fmtDT(h.at)}` : "", body: h.text,
+    rows: h.lg && h.lg.reasons ? [[t("admReasons"), esc(h.lg.reasons)]] : [],
+    acts: adminHide(h.table, h.id, null, true),
+  })).join("") : none("noHiddenProfs");
+
   app.innerHTML = `${crumb(["#home", t("top")], [null, t("adminTitle")])}
   <section class="title"><h1>${esc(t("adminTitle"))}</h1></section>
   <section><div class="tabs"><button aria-selected="true">${esc(t("adminSearch"))}</button></div>
@@ -2032,53 +2160,10 @@ function renderAdmin(app) {
     <input id="adm-q" class="line" type="search" autocomplete="off" placeholder="${esc(t("adminSearchPh"))}" style="font-size:16px;border-bottom-width:1px">
     <div class="small" id="adm-res"></div>
   </section>
-  <section>${admHead("claims", t("adminClaims"), CL)}
-    ${CL.cur.length ? CL.cur.map(c => { const u = uniById(c.university_id), n = d.names[c.professor_id]; return `<article class="adm">
-      <div class="l1"><b><a href="#p.${esc(c.professor_id)}">${esc(n ? pName(n) : "—")}</a></b><span>${esc(u ? uName(u) : "")}</span><span class="mark ${c.status === "approved" ? "ok" : c.status === "pending" ? "warn" : ""}">${esc(ST[c.status] || "")}</span><span class="mark ${c.email_verified_at ? "ok" : ""}">${esc(t(c.email_verified_at ? "mailOk" : "mailNg"))}</span><span class="sub small">${fmtDate(c.created_at)}</span></div>
-      <div class="small"><b>${esc(t("cEmail"))}：</b><span class="sel">${esc(str(c.email, 120))}</span>${c.title ? `　<b>${esc(t("cTitle"))}：</b>${esc(str(c.title, 40))}` : ""}</div>
-      <div class="row">${c.status !== "approved" ? (c.email_verified_at ? `<button class="btn sm solid" data-cl="ok|${esc(c.id)}">${esc(t("approve"))}</button>` : `<span class="sub small">${esc(t("mailNgNote"))}</span>`) : ""}${c.status !== "rejected" ? `<button class="btn sm" data-cl="ng|${esc(c.id)}">${esc(c.status === "approved" ? t("unapprove") : t("reject"))}</button>` : ""}${c.status === "rejected" && n ? (d.revN[c.professor_id] ? `<span class="sub small">${esc(t("cantDelHasRev", d.revN[c.professor_id]))}</span>` : `<button class="btn sm danger" data-pdel="${esc(c.professor_id)}">${esc(t("delProf"))}</button>`) : ""}</div>
-    </article>`; }).join("") : `<div class="notice" style="margin-top:12px">${esc(t(tabOf("claims") === "done" ? "admNoneDone" : "noClaims"))}</div>`}
-  </section>
-  <section>${admHead("reports", t("adminReports"), RP)}
-    ${tabOf("reports") === "done"
-      ? (d.log.length ? d.log.map(l => `<article class="adm">
-      <div class="l1"><span class="mark ${l.action === "kept" || l.action === "restored" ? "ok" : "warn"}">${esc(AC[l.action] || l.action)}</span><b>${esc(K[l.kind] || t("adminProfPage"))}</b>${l.kind === "prof" ? `<a href="#p.${esc(l.target_id)}">${esc(l.title || "—")}</a>` : `<span>${esc(l.title || "—")}</span>`}<span class="sub small">${fmtDate(l.created_at)}${l.n_reports ? `・${esc(t("nReports", l.n_reports))}` : ""}</span></div>
-      ${l.body ? `<p class="quote">${esc(l.body)}</p>` : ""}
-      ${l.reasons ? `<div class="small sub">${esc(l.reasons)}</div>` : ""}
-      ${latest.has(l.id) && TB_OF[l.kind] ? `<div class="row">${adminHide(TB_OF[l.kind], l.target_id, null, true)}</div>` : ""}
-    </article>`).join("") : `<div class="notice" style="margin-top:12px">${esc(t("admNoneDone"))}</div>`)
-      : (reps.length ? reps.map(g => { const tg = d.targets[g.kind + "|" + g.id]; return `<article class="adm">
-      <div class="l1"><b>${esc(K[g.kind] || g.kind)}</b>${tg ? `<a href="${tg.href}">${esc(tg.title)}</a>` : `<span class="sub">${esc(t("targetGone"))}</span>`}<span class="mark warn">${esc(t("nReports", g.list.length))}</span></div>
-      ${tg && tg.text ? `<p class="quote">${esc(tg.text)}</p>` : ""}
-      <ul class="small">${g.list.map(r => `<li>${esc(R[r.reason] || r.reason)}${r.note ? `：${esc(str(r.note, 200))}` : ""} <span class="sub">${fmtDate(r.created_at)}</span></li>`).join("")}</ul>
-      <div class="row">${tg && !tg.hidden ? adminHide(tg.table, g.id) : ""}${tg && TBL[g.kind] ? adminDel(g.kind, g.id) : ""}<button class="btn sm" data-rdis="${esc(g.kind)}|${esc(g.id)}">${esc(tg ? t("dismissRep") : t("clearGone"))}</button></div>
-    </article>`; }).join("") : `<div class="notice" style="margin-top:12px">${esc(t("noReports"))}</div>`)}
-  </section>
-  <section>${admHead("removals", t("adminRemovals"), RM)}
-    ${RM.cur.length ? RM.cur.map(r => `<article class="adm">
-      <div class="l1"><b>${esc(str(r.name, 60))}</b><span>${esc(str(r.university, 80))}</span><span class="mark">${esc(RO[r.role] || "")}</span><span class="mark">${esc(SC[r.scope] || "")}</span><span class="mark ${r.status === "done" ? "ok" : "warn"}">${esc(r.status === "done" ? t("stDone") : t("stOpen"))}</span><span class="sub small">${fmtDate(r.created_at)}</span></div>
-      <div class="small"><b>${esc(t("rTarget"))}：</b>${r.professor_id ? `<a href="#p.${esc(r.professor_id)}">${esc(str(r.target, 200))}</a>` : esc(str(r.target, 200))}</div>
-      ${r.scope_note ? `<div class="small"><b>${esc(SC.other)}：</b>${esc(str(r.scope_note, 300))}</div>` : ""}
-      <p class="quote">${esc(str(r.reason, 1000))}</p>
-      <div class="small"><b>${esc(t("rEmail"))}：</b><span class="sel">${esc(str(r.email, 120))}</span></div>
-      ${r.professor_id && d.pst[r.professor_id] ? `<div class="small">${d.pst[r.professor_id] === "hidden" ? `<span class="mark warn">${esc(t("profIsHidden"))}</span>` : `<span class="mark">${esc(t("profIsShown"))}</span>`}</div>` : ""}
-      <div class="row">${r.professor_id && d.pst[r.professor_id] ? (d.pst[r.professor_id] === "hidden"
-        ? `<button class="btn sm" data-ahide="professors|${esc(r.professor_id)}|0">${esc(t("unhide"))}</button>`
-        : `<button class="btn sm danger" data-ahide="professors|${esc(r.professor_id)}|1">${esc(t("hideProfDone"))}</button>`) : ""}<button class="btn sm ${r.status === "done" ? "" : "solid"}" data-rst="${esc(r.id)}|${r.status === "done" ? "open" : "done"}">${esc(r.status === "done" ? t("markOpen") : t("markDone"))}</button></div>
-    </article>`).join("") : `<div class="notice" style="margin-top:12px">${esc(t(tabOf("removals") === "done" ? "admNoneDone" : "noRemovals"))}</div>`}
-  </section>
-  <section><h2 class="admh">${esc(t("hiddenProfsTitle"))} <span class="sub">${d.hiddenProfs.length + d.hiddenPosts.length}</span></h2>
-    ${d.hiddenProfs.length ? d.hiddenProfs.map(p => {
-      const lg = d.log.find(l => l.kind === "prof" && l.target_id === p.id && l.action === "hidden");
-      const rq = d.removals.filter(r => r.professor_id === p.id);
-      return `<article class="adm"><div class="l1"><b><a href="#p.${esc(p.id)}">${esc(pName({ name: p.name || "", en: p.name_en || "" }))}</a></b><span>${esc(uName(uniById(p.university_id)))}</span><span class="sub small">${esc(p.dept || "")}</span>${lg ? `<span class="sub small">${esc(t("hiddenOn", fmtDate(lg.created_at)))}</span>` : ""}${rq.length ? `<span class="mark">${esc(t("relRemovals", rq.length))}</span>` : ""}</div>
-      ${lg && lg.reasons ? `<div class="small sub">${esc(lg.reasons)}</div>` : ""}
-      <div class="row">${adminHide("professors", p.id, null, true)}</div></article>`; }).join("") : ""}
-    ${d.hiddenPosts.map(h => { const lg = d.log.find(l => l.target_id === h.id && l.action === "hidden"); return `<article class="adm"><div class="l1"><b>${esc(K[h.kind] || "")}</b><a href="${h.href}">${esc(h.title)}</a>${lg ? `<span class="sub small">${esc(t("hiddenOn", fmtDate(lg.created_at)))}</span>` : ""}</div>
-      ${h.text ? `<p class="quote">${esc(h.text)}</p>` : ""}${lg && lg.reasons ? `<div class="small sub">${esc(lg.reasons)}</div>` : ""}
-      <div class="row">${adminHide(h.table, h.id, null, true)}</div></article>`; }).join("")}
-    ${d.hiddenProfs.length + d.hiddenPosts.length ? "" : `<div class="notice" style="margin-top:12px">${esc(t("noHiddenProfs"))}</div>`}
-  </section>
+  <section>${tabs("claims", t("adminClaims"), [["open", t("admOpen"), clOpen.length], ["done", t("admDone"), clDone.length]])}${admTools("claims")}${claimsHTML}</section>
+  <section>${tabs("reports", t("adminReports"), [["open", t("admOpen"), rpOpen.length], ["done", t("admDone"), rpDone.length]])}${admTools("reports", [["review", K.review], ["exam", K.exam], ["school", K.school], ["reply", K.reply]], true)}${reportsHTML}</section>
+  <section>${tabs("removals", t("adminRemovals"), [["open", t("admOpen"), rmOpen.length], ["done", t("admDone"), rmDone.length]])}${admTools("removals", Object.keys(SC).map(k => [k, SC[k]]))}${removalsHTML}</section>
+  <section>${tabs("hidden", t("hiddenProfsTitle"), HK.map(([k, l]) => [k, l, hdAll.filter(h => h.kind === k).length]))}${admTools("hidden")}${hiddenHTML}</section>
   <section><div class="tabs"><button aria-selected="true">${esc(t("importTitle"))}</button></div>
     <p class="small">${esc(t("importLead"))}</p>
     <div class="row"><input type="file" id="imp-file" accept=".csv,text/csv"><label class="agree"><input type="checkbox" id="imp-short">${esc(t("importShort"))}</label></div>
@@ -2098,6 +2183,13 @@ function renderAdmin(app) {
     <div class="small" id="uimp-detail"></div>
   </section>`;
   app.querySelectorAll("[data-admtab]").forEach(b => (b.onclick = () => { const [k, v] = b.dataset.admtab.split("|"); S.admTab[k] = v; render(); }));
+  app.querySelectorAll("[data-admf]").forEach(sl => (sl.onchange = () => { const [k, n] = sl.dataset.admf.split("|"); S.admF[k][n] = sl.value; render(); }));
+  app.querySelectorAll("[data-gst]").forEach(b => (b.onclick = async () => {
+    const [kind, id, st] = b.dataset.gst.split("|");
+    const { error } = await sb.from("reports").update({ status: st, done_at: st === "done" ? new Date().toISOString() : null }).eq("kind", kind).eq("target_id", id);
+    if (error) return toast(t("reportFail"));
+    invalidate("admin", "myrep"); toast(st === "done" ? t("movedDone") : t("movedOpen")); render();
+  }));
   app.querySelectorAll("[data-hide]").forEach(b => (b.onclick = async () => {
     const [table, id, on] = b.dataset.hide.split("|");
     if (on === "1" && !(await askConfirm({ title: t("cfHide"), body: t("cfHideBody"), ok: t("cfHideOk") }))) return;
@@ -2107,12 +2199,14 @@ function renderAdmin(app) {
   }));
   app.querySelectorAll("[data-cl]").forEach(b => (b.onclick = async () => {
     const [dcs, id] = b.dataset.cl.split("|"), c = d.claims.find(x => x.id === id); if (!c) return;
-    const ok = dcs === "ok" ? await askConfirm({ title: t("cfApprove"), body: t("cfApproveBody"), ok: t("cfApproveOk"), danger: false }) : await askConfirm({ title: t("cfReject"), body: "", ok: t("cfRejectOk") });
+    const ok = dcs === "ok" ? await askConfirm({ title: t("cfApprove"), body: t("cfApproveBody"), ok: t("cfApproveOk"), danger: false })
+      : c.status === "approved" ? await askConfirm({ title: t("cfRevoke"), body: t("cfRevokeBody"), ok: t("revokeApprove") })
+      : await askConfirm({ title: t("cfReject"), body: "", ok: t("cfRejectOk") });
     if (!ok) return;
     if (dcs === "ok") { const r = await sb.from("faculty_verified").upsert({ professor_id: c.professor_id, user_id: c.user_id }); if (r.error) return toast(t("reportFail")); }
     // 承認を取り消すときは、本人確認済みの印も外す
     else if (c.status === "approved") { const r = await sb.from("faculty_verified").delete().eq("professor_id", c.professor_id).eq("user_id", c.user_id); if (r.error) return toast(t("reportFail")); }
-    const r2 = await sb.from("faculty_claims").update({ status: dcs === "ok" ? "approved" : "rejected" }).eq("id", id);
+    const r2 = await sb.from("faculty_claims").update({ status: dcs === "ok" ? "approved" : "rejected", decided_at: new Date().toISOString() }).eq("id", id);
     if (r2.error) return toast(t("reportFail"));
     invalidate("admin", "profs", "prof"); toast(dcs === "ok" ? t("approved") : t("rejectedT")); render();
   }));
@@ -2125,7 +2219,7 @@ function renderAdmin(app) {
   }));
   app.querySelectorAll("[data-rst]").forEach(b => (b.onclick = async () => {
     const [id, st] = b.dataset.rst.split("|");
-    const { error } = await sb.from("removal_requests").update({ status: st }).eq("id", id);
+    const { error } = await sb.from("removal_requests").update({ status: st, done_at: st === "done" ? new Date().toISOString() : null }).eq("id", id);
     if (error) return toast(t("reportFail"));
     invalidate("admin"); render();
   }));
@@ -2498,6 +2592,7 @@ function autoCounters() {
 }
 new MutationObserver(() => autoCounters()).observe(document.documentElement, { childList: true, subtree: true });
 async function boot() {
+  startLineBreaks();
   initBar(); paintStatic(); renderAuth();
   if (!configured) { render(); return; }
   if (GOOGLE_CLIENT_ID && /(^|&)(id_token|error)=/.test(location.hash.slice(1))) await finishGoogleSelect();
