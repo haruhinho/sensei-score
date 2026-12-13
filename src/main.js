@@ -1397,8 +1397,11 @@ async function checkNewPw(pw, pw2, email, setMsg) {
   if (await pwLeaked(pw)) { setMsg(t("ePwLeak"), 1); return false; }
   return true;
 }
-const authErr = (error, su) => {
+const authErr = (error, su, ctx) => {
   const m = String((error && error.message) || "").toLowerCase();
+  if (error) console.warn("auth error", error.name, error.status, error.code, error.message);
+  // 確認コードで入った状態が消えている（別のタブでログアウトした・時間がたったなど）
+  if (ctx === "pw" && error && (error.name === "AuthSessionMissingError" || m.includes("session missing") || error.code === "session_not_found" || error.code === "bad_jwt" || error.status === 401)) return t("eRecoveryLost");
   if (error && (error.status === 429 || m.includes("rate") || m.includes("too many"))) return t("tooMany");
   if (m.includes("invalid login credentials")) return t("eLogin");
   if (m.includes("email not confirmed")) return t("eNotConfirmed");
@@ -1408,7 +1411,11 @@ const authErr = (error, su) => {
   if (m.includes("token") && (m.includes("invalid") || m.includes("not found"))) return t("eCodeWrong");
   if (m.includes("weak") || m.includes("pwned") || m.includes("leaked")) return t("ePwLeak");
   if (m.includes("password should be at least") || m.includes("password is too short")) return t("ePw_pwLen");
-  return su ? t("authFailS") : t("authFail");
+  // どれにも当たらないとき：画面に合った言い方にし、原因を調べられるよう短い記号を添える
+  const tag = error && (error.code || error.status) ? `（${error.code || error.status}）` : "";
+  if (ctx === "pw") return t("ePwSaveFail") + tag;
+  if (ctx === "code") return t("eCodeFail") + tag;
+  return (su ? t("authFailS") : t("authFail")) + tag;
 };
 
 /* ログイン・新規登録のポップアップ（ログインしていない人がログインのリンクを押したとき・ログインが必要な画面を開いたとき） */
@@ -1427,7 +1434,7 @@ function openAuth(mode) {
 }
 function closeAuth() { if (authBox && authBox.isConnected) { authBox._noReopen = true; authBox.close(); } authBox = null; }
 /* 再設定の途中（新しいパスワードを決めていない）でポップアップを閉じたら、ログアウトする */
-function abandonRecovery() { if (S.recoveryPending) { setRecoveryPending(false); pendSet("recovery", null); sb.auth.signOut().catch(() => {}); toast(t("rsAbandoned")); } }
+function abandonRecovery() { if (S.recoveryPending) { setRecoveryPending(false); pendSet("recovery", null); sb.auth.signOut({ scope: "local" }).catch(() => {}); toast(t("rsAbandoned")); } }
 function autoAuth() {
   if (S.AUTH !== "guest" || (authBox && authBox.isConnected) || S.autoAuthFor === location.hash) return;
   S.autoAuthFor = location.hash; openAuth("login");
@@ -1522,6 +1529,9 @@ function renderLogin(app, mode, inModal) {
   if (!su && S.loginPrefill) { const lp = S.loginPrefill; S.loginPrefill = null; const em = app.querySelector("#lg-email"); if (em) em.value = lp.email || ""; setMsg(lp.note); const pc = app.querySelector("#pw-cur"); if (pc) pc.focus(); }
   bindPwUi(app, () => $("#lg-email").value);
   $("#lg-google").onclick = async () => {
+    // 新規登録の画面では、Googleで登録するときも先に「同意します」を確かめる（同意は登録後に記録する）
+    if (su && !agreed()) return setMsg(t("eAgreeS"), 1);
+    if (su) { try { localStorage.setItem("kohyo.agreed", TERMS_VERSION); } catch {} }
     // Google のアカウント一覧を必ず出して選んでもらう（戻り先はこのサイトなので、Google の画面に Supabase のアドレスが出ない）
     if (GOOGLE_CLIENT_ID && window.crypto && crypto.subtle) return startGoogleSelect();
     const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: "select_account" } } });
@@ -1626,7 +1636,7 @@ const codeErr = (error, sentAt) => {
   const m = String((error && error.message) || "").toLowerCase();
   if (error && (error.status === 429 || m.includes("rate") || m.includes("too many"))) return t("tooMany");
   if ((error && error.code === "otp_expired") || m.includes("expired") || m.includes("invalid") || m.includes("not found")) return sentAt && Date.now() - sentAt > 3600e3 ? t("eCodeExpired") : t("eCodeWrong");
-  return authErr(error);
+  return authErr(error, 0, "code");
 };
 /* 新規登録：メールで届いた6桁の確認コードを入力して、登録を完了する */
 function renderSignupCode(app, email, done) { renderEmailCode(app, "signup", email, done); }
@@ -1715,7 +1725,7 @@ function renderRecoveryPw(app, inModal, pendEmail) {
   // 「ログインに戻る」：新しいパスワードを決めずにやめる（コードで入った状態は消す）
   app.querySelector("#np-back").onclick = async e => {
     e.preventDefault(); if (S.busy) return;
-    await sb.auth.signOut().catch(() => {}); setRecoveryPending(false); pendSet("recovery", null);
+    await sb.auth.signOut({ scope: "local" }).catch(() => {}); setRecoveryPending(false); pendSet("recovery", null);
     S.loginPrefill = pendEmail ? { email: pendEmail } : null; renderLogin(app, "login", inModal);
   };
   const form = app.querySelector("#np-form"), msg = app.querySelector("#np-msg"), setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
@@ -1732,7 +1742,7 @@ function renderRecoveryPw(app, inModal, pendEmail) {
       if (!okPw) { busyOff(form); return; }
       busyOn(form, t("saving2"));
       const { error } = await sb.auth.updateUser({ password: pw });
-      if (error) { busyOff(form); return setMsg(authErr(error), 1); }
+      if (error) { busyOff(form); return setMsg(authErr(error, 0, "pw"), 1); }
       // 新しいパスワードを保存したら、いったんログアウトして、ログインの画面で新しいパスワードを入れてもらう
       await sb.auth.signOut().catch(() => {});
       setRecoveryPending(false); pendSet("recovery", null);
@@ -1765,7 +1775,7 @@ function renderNewPw(app) {
       busyOn(form, t("saving2"));
       const { error } = await sb.auth.updateUser({ password: pw });
       busyOff(form);
-      if (error) return setMsg(authErr(error), 1);
+      if (error) return setMsg(authErr(error, 0, "pw"), 1);
       $("#pw-new").value = $("#pw-new2").value = "";
       toast(t("newPwDone")); go("me");
     } finally { const b = $("#np-send"); if (b) b.disabled = false; }
@@ -1936,9 +1946,9 @@ const KIND_OF = { reviews: "review", school_ratings: "school", exams: "exam", pr
 async function snapOf(kind, id) {
   const pn = async pid => { if (!pid) return ""; const { data } = await sb.from("professors").select("name,name_en").eq("id", pid).maybeSingle(); return data ? pName({ name: data.name || "", en: data.name_en || "" }) : ""; };
   try {
-    if (kind === "review") { const { data: r } = await sb.from("reviews").select("professor_id,course,body,user_id").eq("id", id).maybeSingle(); if (r) return { title: `${await pn(r.professor_id)}　${r.course}`, body: r.body || "", author: r.user_id }; }
+    if (kind === "review") { const { data: r } = await sb.from("reviews").select("professor_id,course,body,user_id").eq("id", id).maybeSingle(); if (r) return { title: `${await pn(r.professor_id)}　${r.course}`, body: r.body || "", author: r.user_id, pid: r.professor_id }; }
     if (kind === "school") { const { data: r } = await sb.from("school_ratings").select("university_id,body,user_id").eq("id", id).maybeSingle(); if (r) return { title: uName(uniById(r.university_id)) || "", body: r.body || "", author: r.user_id }; }
-    if (kind === "exam") { const { data: r } = await sb.from("exams").select("professor_id,course,memo,user_id").eq("id", id).maybeSingle(); if (r) return { title: `${await pn(r.professor_id)}　${r.course}`, body: r.memo || "", author: r.user_id }; }
+    if (kind === "exam") { const { data: r } = await sb.from("exams").select("professor_id,course,memo,user_id").eq("id", id).maybeSingle(); if (r) return { title: `${await pn(r.professor_id)}　${r.course}`, body: r.memo || "", author: r.user_id, pid: r.professor_id }; }
     if (kind === "prof") { const { data: r } = await sb.from("professors").select("name,name_en,university_id,dept").eq("id", id).maybeSingle(); if (r) return { title: `${pName({ name: r.name || "", en: r.name_en || "" })}（${uName(uniById(r.university_id))} ${r.dept || ""}）`, body: "" }; }
   } catch {}
   return { title: "", body: "" };
@@ -1949,7 +1959,7 @@ async function logAdmin(kind, id, action, snap, extra) {
   const { data: reps } = await sb.from("reports").select("reason,reasons,note").eq("kind", kind).eq("target_id", id);
   const list = reps || [];
   const reasons = [extra, ...list.map(r => (r.reasons || [r.reason]).map(k => R[k] || k).join("・") + (r.note ? `：${r.note}` : ""))].filter(Boolean).join(" / ").slice(0, 1000);
-  await sb.from("admin_log").insert({ kind, target_id: id, action, title: String(snap.title || "").slice(0, 300), body: String(snap.body || "").slice(0, 2000), n_reports: list.length, reasons: reasons || null, author_id: snap.author || null });
+  await sb.from("admin_log").insert({ kind, target_id: id, action, title: String(snap.title || "").slice(0, 300), body: String(snap.body || "").slice(0, 2000), n_reports: list.length, reasons: reasons || null, author_id: snap.author || null, professor_id: snap.pid || (kind === "prof" ? id : null) });
 }
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-ahide]"); if (!b || !S.ISADMIN) return;
@@ -2211,7 +2221,7 @@ function openPwChange() {
       busyOn(form, t("saving2"));
       const { error } = await sb.auth.updateUser({ password: pw });
       busyOff(form);
-      if (error) return setMsg(authErr(error), 1);
+      if (error) return setMsg(authErr(error, 0, "pw"), 1);
       v.close(); toast(t("newPwDone"));
     } finally { S.busy = false; }
   };
@@ -2856,7 +2866,7 @@ new MutationObserver(() => autoCounters()).observe(document.documentElement, { c
 async function boot() {
   startLineBreaks();
   // パスワードの再設定で、新しいパスワードを決めないまま読み込み直したときは、ログアウトしておく
-  try { if (sessionStorage.getItem("kohyo.recovering")) { sessionStorage.removeItem("kohyo.recovering"); await sb.auth.signOut().catch(() => {}); } } catch {}
+  try { if (sessionStorage.getItem("kohyo.recovering")) { sessionStorage.removeItem("kohyo.recovering"); await sb.auth.signOut({ scope: "local" }).catch(() => {}); } } catch {}
   initBar(); paintStatic(); renderAuth();
   if (!configured) { render(); return; }
   if (GOOGLE_CLIENT_ID && /(^|&)(id_token|error)=/.test(location.hash.slice(1))) await finishGoogleSelect();

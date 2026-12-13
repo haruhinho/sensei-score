@@ -731,7 +731,17 @@ Object.assign(T.en, {
   eCodeWrong:"That code is not correct. Enter the 6 digits from the email.",
   eCodeExpired:"The code has expired. Press “Resend code”.",
 });
-Object.assign(T.ja, { oc_open:"確認中", oc_hidden:"非表示になりました", oc_deleted:"削除されました", oc_kept:"確認しました（変更なし）", oc_handled:"対応しました", meReqWhy:"選んだ理由：", meReqWhat:"依頼した内容：" });
-Object.assign(T.en, { oc_open:"Under review", oc_hidden:"Hidden", oc_deleted:"Removed", oc_kept:"Reviewed (no change)", oc_handled:"Handled", meReqWhy:"Your reasons: ", meReqWhat:"Requested: " });
+Object.assign(T.ja, { oc_open:"確認中", oc_hidden:"非表示になりました", oc_deleted:"削除されました", oc_kept:"確認しました（変更なし）", meReqWhy:"選んだ理由：", meReqWhat:"依頼した内容：" });
+Object.assign(T.en, { oc_open:"Under review", oc_hidden:"Hidden", oc_deleted:"Removed", oc_kept:"Reviewed (no change)", meReqWhy:"Your reasons: ", meReqWhat:"Requested: " });
+Object.assign(T.ja, {
+  ePwSaveFail:"パスワードを保存できませんでした。時間をおいてもう一度お試しください。",
+  eCodeFail:"確認コードを確認できませんでした。時間をおいてもう一度お試しください。",
+  eRecoveryLost:"確認コードでの確認が切れました。「ログインに戻る」を押して、もう一度コードを送ってください。",
+});
+Object.assign(T.en, {
+  ePwSaveFail:"We couldn't save your password. Please try again later.",
+  eCodeFail:"We couldn't check the code. Please try again later.",
+  eRecoveryLost:"Your code confirmation has expired. Press “Back to log in” and send a new code.",
+});
 export const TERMS_VERSION="2026-10-20";
 export { T, LEGAL, PREFS, ENACTED };

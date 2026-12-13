@@ -706,7 +706,7 @@ p.note{width:fit-content;min-width:min(240px,100%);max-width:min(420px,100%);min
 .busyov{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--paper);font-size:15px;color:var(--ink);text-align:center;padding:20px}
 .busyov p{margin:0}
 .rslead{margin:0 0 6px}
-#rs-form .msg, #lg-form .msg{margin-top:12px}
+#rs-form .msg, #lg-form .msg, #np-form .msg{margin-top:12px}
 .authm .mclose{z-index:6}
 .codelead + .lb{margin-top:6px}
 .msg{white-space:pre-line}
@@ -739,3 +739,8 @@ p.note{width:fit-content;min-width:min(240px,100%);max-width:min(420px,100%);min
 .mereq-h .mark{flex:none}
 .mereq-d{font-size:14px;color:var(--sub)}
 .mereq-d b{font-weight:700;color:var(--ink)}
+
+/* 新しいパスワードの画面も、新規登録のパスワード欄と同じ間隔にする */
+#np-form{display:flex;flex-direction:column;gap:10px}
+.authm #np-form{gap:7px}
+.authm #np-form .lb{margin-top:2px}
