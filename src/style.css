@@ -701,3 +701,11 @@ p.note{width:fit-content;min-width:min(240px,100%);max-width:min(420px,100%);min
 /* 日本語の文章：言葉の区切りで改行しつつ、行の右端は枠にそろえる（どのブラウザでも同じ） */
 html:lang(ja) p, html:lang(ja) li, html:lang(ja) .notice, html:lang(ja) .faclead{text-align:justify;text-justify:inter-character}
 .coderow2{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0}
+/* 送信・確認のあいだの「確認しています…」 */
+.auth-card{position:relative}
+.busyov{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--paper);font-size:15px;color:var(--ink);text-align:center;padding:20px}
+.busyov p{margin:0}
+.rslead{margin:0 0 6px}
+#rs-form .msg, #lg-form .msg{margin-top:12px}
+.authm .mclose{z-index:6}
+.codelead + .lb{margin-top:6px}

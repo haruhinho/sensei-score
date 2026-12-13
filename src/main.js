@@ -1473,7 +1473,9 @@ function renderLogin(app, mode, inModal) {
   if (mode === "reset") return renderReset(app, inModal);
   const su = mode === "signup";
   // 確認コードを送ったあとは、ログインのタブに移っても、新規登録に戻ればコードの入力画面から続けられる
-  if (su && !S.pendingSignup) { try { S.pendingSignup = JSON.parse(sessionStorage.getItem("kohyo.pendingSignup") || "null"); } catch {} }
+  if (su && !S.pendingSignup) S.pendingSignup = pendGet("signup");
+  // パスワードの再設定でコードを送ったあとは、ログインを開いても、その続き（コードの入力）から始める
+  if (!su && pendGet("recovery")) return renderReset(app, inModal);
   if (S.AUTH === "in") { app.innerHTML = `<section class="auth-card"><h1>${esc(su ? t("signupTitle") : t("loginTitle"))}</h1><div class="notice"><b>${esc(t("signedInAs", (S.ME && S.ME.name) || t("signedIn")))}</b></div><a class="btn" href="#home">${esc(t("backTop"))}</a></section>`; return; }
   const note = S.authNote; S.authNote = "";
   app.innerHTML = `<section class="auth-card">
@@ -1519,13 +1521,14 @@ function renderLogin(app, mode, inModal) {
       if (!su) {
         const pw = $("#pw-cur").value;
         if (!pw) return setMsg(t("ePwEmpty"), 1);
-        setMsg(t("loggingIn"));
+        busyOn(app.querySelector("#lg-form"), t("loggingIn"));
         const { error } = await sb.auth.signInWithPassword({ email: em, password: pw });
+        busyOff(app.querySelector("#lg-form"));
         if (error) {
           setMsg(authErr(error), 1);
           if (/not confirmed/i.test(error.message || "")) {
             msg.insertAdjacentHTML("beforeend", ` <button type="button" class="btn sm" id="lg-resend">${esc(t("enterCode"))}</button>`);
-            $("#lg-resend").onclick = async () => { const r = await sb.auth.resend({ type: "signup", email: em }); if (r.error && !/after|seconds|rate/i.test(r.error.message || "")) return setMsg(authErr(r.error), 1); S.pendingSignup = { email: em, at: Date.now() }; try { sessionStorage.setItem("kohyo.pendingSignup", JSON.stringify(S.pendingSignup)); } catch {} renderSignupCode(app, em, done); };
+            $("#lg-resend").onclick = async () => { const r = await sb.auth.resend({ type: "signup", email: em }); if (r.error && !/after|seconds|rate/i.test(r.error.message || "")) return setMsg(authErr(r.error), 1); S.pendingSignup = { email: em, at: Date.now() }; pendSet("signup", S.pendingSignup); renderSignupCode(app, em, done); };
           }
           return;
         }
@@ -1534,17 +1537,22 @@ function renderLogin(app, mode, inModal) {
         return;
       }
       const pw = $("#pw-new").value, pw2 = $("#pw-new2").value;
-      if (!(await checkNewPw(pw, pw2, em, setMsg))) return;
+      busyOn(app.querySelector("#lg-form"), t("pwChecking"));
+      const okPw = await checkNewPw(pw, pw2, em, setMsg);
+      busyOff(app.querySelector("#lg-form"));
+      if (!okPw) return;
+      busyOn(app.querySelector("#lg-form"), t("sendingCode"));
       try { localStorage.setItem("kohyo.agreed", TERMS_VERSION); } catch {}
       const uname = $("#lg-name").value.trim().slice(0, 30);
       const { data, error } = await sb.auth.signUp({ email: em, password: pw, options: { emailRedirectTo: location.origin + location.pathname, data: { display_name: uname } } });
+      busyOff(app.querySelector("#lg-form"));
       if (error) return setMsg(authErr(error, 1), 1);
       // すでに登録済みのアドレスでは、登録済みかどうかを外に漏らさないよう、Supabase は空の結果を返す
       if (data && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) return setMsg(t("eRegistered"), 1);
       $("#pw-new").value = $("#pw-new2").value = "";
       if (data && data.session) { done(); return; }
       // メールで届いた6桁の確認コードを入力してもらう
-      S.pendingSignup = { email: em, at: Date.now() }; try { sessionStorage.setItem("kohyo.pendingSignup", JSON.stringify(S.pendingSignup)); } catch {}
+      S.pendingSignup = { email: em, at: Date.now() }; pendSet("signup", S.pendingSignup);
       renderSignupCode(app, em, done);
     } finally { S.busy = false; if (btn.isConnected) btn.disabled = false; }
   };
@@ -1568,58 +1576,83 @@ function askName() {
   };
 }
 const SIGNUP_LINK_FALLBACK = false;
+/* 確認や送信のあいだは、画面の上に「確認しています…」を重ねて、押せない・待っていることがわかるようにする */
+function busyOn(root, text) {
+  const card = root.closest(".auth-card") || root; let o = card.querySelector(":scope > .busyov");
+  if (!o) { o = document.createElement("div"); o.className = "busyov"; o.setAttribute("role", "status"); o.innerHTML = `<div class="lbar" aria-hidden="true"><i></i></div><p></p>`; card.appendChild(o); }
+  o.querySelector("p").textContent = text;
+}
+function busyOff(root) { const card = root.closest(".auth-card") || root; const o = card.querySelector(":scope > .busyov"); if (o) o.remove(); }
+/* 読点（、）と文の終わり（。）で改行する（確認コードの画面の短い説明文） */
+const brComma = s => esc(s).replace(/([、。])(?=.)/g, "$1<br>");
+const PEND = { signup: "kohyo.pendingSignup", recovery: "kohyo.pendingReset" };
+const pendGet = type => { try { const v = JSON.parse(sessionStorage.getItem(PEND[type]) || "null"); return v && Date.now() - v.at < 3600e3 ? v : null; } catch { return null; } };
+const pendSet = (type, v) => { try { v ? sessionStorage.setItem(PEND[type], JSON.stringify(v)) : sessionStorage.removeItem(PEND[type]); } catch {} };
 /* 新規登録：メールで届いた6桁の確認コードを入力して、登録を完了する */
-function renderSignupCode(app, email, done) {
-  const form = app.querySelector("#lg-form"); if (!form) return;
+function renderSignupCode(app, email, done) { renderEmailCode(app, "signup", email, done); }
+/* メールで届いた6桁の確認コードを入力する画面（新規登録・パスワードの再設定で共通） */
+function renderEmailCode(app, type, email, onOk) {
+  const form = app.querySelector("#lg-form, #rs-form"); if (!form) return;
   // コードの入力中は、Googleのボタンなどは隠して入力に集中できるようにする
-  app.querySelectorAll("#lg-google, .auth-card .or").forEach(x => (x.hidden = true));
-  // メールの文面を確認コード入りに切り替えるまでのあいだは、リンクだけのメールが届くことがあるので、その場合の案内も出す
-  form.innerHTML = `<div class="codelead"><p></p><p>${esc(t("suCodeHow"))}</p><p>${esc(t("cCodeSpam"))}</p>${SIGNUP_LINK_FALLBACK ? `<p>${esc(t("suLinkAlt"))}</p>` : ""}</div>
+  app.querySelectorAll("#lg-google, .auth-card .or, .auth-card .switch").forEach(x => (x.hidden = true));
+  form.innerHTML = `<div class="codelead"><p>${brComma(t("codeSentTo"))}<b class="nobr" style="display:block"></b></p><p>${brComma(t(type === "signup" ? "suCodeHow" : "rsCodeHow"))}</p><p>${brComma(t("cCodeSpam"))}</p></div>
     <label class="lb small" for="su-code"><b>${esc(t("cCodeL"))}</b></label>
     <div class="coderow"><input id="su-code" class="box codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" spellcheck="false"><button class="btn solid" type="submit" id="su-ok">${esc(t("cCodeBtn"))}</button></div>
-    <p class="small coderow2"><button type="button" class="linkbtn" id="su-resend"></button><button type="button" class="linkbtn" id="su-restart">${esc(t("suRestart"))}</button></p>
+    <p class="small coderow2"><button type="button" class="linkbtn" id="su-resend"></button><button type="button" class="linkbtn" id="su-restart">${esc(t(type === "signup" ? "suRestart" : "rsRestart"))}</button></p>
     <div class="msg" id="su-msg" aria-live="polite"></div>`;
-  const lead = form.querySelector(".codelead p"), em = document.createElement("b"); em.className = "nobr"; em.textContent = email;
-  em.style.display = "block"; lead.append(document.createTextNode(t("codeSentTo")), em);
+  form.querySelector(".codelead b").textContent = email;
   const inp = form.querySelector("#su-code"), msg = form.querySelector("#su-msg"), rs = form.querySelector("#su-resend");
   const setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
-  let sentAt = (S.pendingSignup && S.pendingSignup.email === email && S.pendingSignup.at) || Date.now();
+  const pend = pendGet(type); let sentAt = (pend && pend.email === email && pend.at) || Date.now();
   const tick = () => { if (!rs.isConnected) return; const left = Math.ceil((sentAt + 120e3 - Date.now()) / 1000); rs.disabled = left > 0; rs.textContent = left > 0 ? t("cResendIn", left) : t("cResend"); if (left > 0) setTimeout(tick, 1000); };
   tick();
-  // 別のメールアドレスで登録し直すときだけ、最初の画面に戻る
-  form.querySelector("#su-restart").onclick = () => { S.pendingSignup = null; try { sessionStorage.removeItem("kohyo.pendingSignup"); } catch {} renderLogin(app, "signup", !!app.closest(".authm")); };
-  rs.onclick = async () => { rs.disabled = true; const r = await sb.auth.resend({ type: "signup", email }); if (r.error) setMsg(authErr(r.error), 1); else { sentAt = Date.now(); if (S.pendingSignup) { S.pendingSignup.at = sentAt; try { sessionStorage.setItem("kohyo.pendingSignup", JSON.stringify(S.pendingSignup)); } catch {} } setMsg(t("cResent")); } tick(); };
+  // 別のメールアドレスにするとき・やめるときだけ、最初の画面に戻る
+  form.querySelector("#su-restart").onclick = () => { pendSet(type, null); if (type === "signup") S.pendingSignup = null; renderLogin(app, type === "signup" ? "signup" : "login", !!app.closest(".authm")); };
+  rs.onclick = async () => {
+    rs.disabled = true; busyOn(form, t("sending"));
+    const r = type === "signup" ? await sb.auth.resend({ type: "signup", email }) : await sb.auth.resetPasswordForEmail(email);
+    busyOff(form);
+    if (r.error) setMsg(authErr(r.error), 1); else { sentAt = Date.now(); pendSet(type, { email, at: sentAt }); setMsg(t("cResent")); }
+    tick();
+  };
   inp.oninput = () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 6); if (inp.value.length === 6) form.requestSubmit(); };
   inp.focus({ preventScroll: true });
   form.onsubmit = async e => {
     e.preventDefault(); if (S.busy) return;
     if (!/^\d{6}$/.test(inp.value)) return setMsg(t("eCode"), 1);
-    S.busy = true; form.querySelector("#su-ok").disabled = true;
-    const { error } = await sb.auth.verifyOtp({ email, token: inp.value, type: "signup" });
-    S.busy = false; form.querySelector("#su-ok").disabled = false;
+    S.busy = true; busyOn(form, t("verifying"));
+    const { error } = await sb.auth.verifyOtp({ email, token: inp.value, type });
+    S.busy = false; busyOff(form);
     if (error) { inp.select(); return setMsg(authErr(error), 1); }
-    S.pendingSignup = null; try { sessionStorage.removeItem("kohyo.pendingSignup"); } catch {}
-    done();
+    pendSet(type, null); if (type === "signup") S.pendingSignup = null;
+    onOk();
   };
 }
 /* パスワードを忘れたとき：再設定用のメールを送る */
 function renderReset(app, inModal) {
   app.innerHTML = `<section class="auth-card"><h1 class="${inModal ? "authh" : ""}">${esc(t("resetTitle"))}</h1>
-    <form id="rs-form" novalidate><label class="lb small" for="rs-email"><b>${esc(t("emailL"))}</b></label>
+    <form id="rs-form" novalidate><p class="rslead">${esc(t("rsLead"))}</p><label class="lb small" for="rs-email"><b>${esc(t("emailL"))}</b></label>
     <input id="rs-email" type="email" autocomplete="email" class="box" maxlength="120">
-    <button class="btn solid wide" type="submit" id="rs-send">${esc(t("resetSend"))}</button><div class="msg" id="rs-msg" aria-live="polite"></div></form>
-    <p class="small switch"><a href="#login">${esc(t("backLogin"))}</a></p></section>`;
+    <button class="btn solid wide" type="submit" id="rs-send">${esc(t("rsSendCode"))}</button><div class="msg" id="rs-msg" aria-live="polite"></div></form>
+    <p class="small switch"><a href="#login" data-rsback>${esc(t("backLogin"))}</a></p></section>`;
   const msg = $("#rs-msg"), setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
-  $("#rs-form").onsubmit = async e => {
+  const form = app.querySelector("#rs-form");
+  app.querySelector("[data-rsback]").addEventListener("click", () => pendSet("recovery", null), true);
+  // コードの確認が済んだら、そのまま新しいパスワードを決める
+  const ok = () => { if (inModal) { closeAuth(); go("newpw"); } else go("newpw"); toast(t("rsCodeOk")); };
+  const pend = pendGet("recovery");
+  if (pend) return renderEmailCode(app, "recovery", pend.email, ok);
+  form.onsubmit = async e => {
     e.preventDefault();
     const em = $("#rs-email").value.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return setMsg(t("eEmail"), 1);
-    $("#rs-send").disabled = true;
-    try { localStorage.setItem("kohyo.reset", String(Date.now())); } catch {}
+    busyOn(form, t("sendingCode"));
     const { error } = await sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + location.pathname });
-    $("#rs-send").disabled = false;
+    busyOff(form);
     if (error && (error.status === 429 || /rate/i.test(error.message || ""))) return setMsg(t("tooMany"), 1);
-    setMsg(t("resetSent")); // 登録の有無は知らせない（他人のアドレスが登録済みか探れないように）
+    // 登録の有無は知らせない（他人のアドレスが登録済みか探れないように）。登録がなければコードは届かない
+    pendSet("recovery", { email: em, at: Date.now() });
+    renderEmailCode(app, "recovery", em, ok);
   };
 }
 /* 新しいパスワードを決める（再設定メールから戻ったとき・マイページから変更するとき） */
@@ -1636,8 +1669,13 @@ function renderNewPw(app) {
     const pw = $("#pw-new").value, pw2 = $("#pw-new2").value;
     $("#np-send").disabled = true;
     try {
-      if (!(await checkNewPw(pw, pw2, email, setMsg))) return;
+      const form = app.querySelector("#np-form");
+      busyOn(form, t("pwChecking"));
+      const okPw = await checkNewPw(pw, pw2, email, setMsg);
+      if (!okPw) { busyOff(form); return; }
+      busyOn(form, t("saving2"));
       const { error } = await sb.auth.updateUser({ password: pw });
+      busyOff(form);
       if (error) return setMsg(authErr(error), 1);
       $("#pw-new").value = $("#pw-new2").value = "";
       toast(t("newPwDone")); go("me");
@@ -1958,6 +1996,7 @@ function renderMe(app) {
     <dt>${esc(t("meName"))}</dt><dd><div class="meedit" id="me-namebox"><span id="me-name"></span>${Array.isArray(vps) && vps.length ? ` <span class="mark ok">${esc(t("verified"))}</span>` : ""}<button type="button" class="linkbtn" id="me-name-edit">${esc(t("meNameEdit"))}</button></div></dd>
     <dt>${esc(t("meEmail"))}</dt><dd><div class="meedit"><span id="me-email"></span>${google ? "" : `<button type="button" class="linkbtn" id="me-email-edit">${esc(t("meEmailChange"))}</button>`}</div>${me.newEmail ? `<p class="small sub" id="me-newemail"></p>` : ""}</dd>
     <dt>${esc(t("meLoginBy"))}</dt><dd>${esc(prov)}</dd>
+    ${google ? "" : `<dt>${esc(t("pwL"))}</dt><dd><div class="meedit"><span>••••••••••</span><button type="button" class="linkbtn" id="me-pw-edit">${esc(t("mePwChange"))}</button></div></dd>`}
     <dt>${esc(t("meSince"))}</dt><dd>${esc(me.created ? fmtDate(me.created) : "—")}</dd>
     <dt>${esc(t("meLast"))}</dt><dd>${esc(dt(me.last))}</dd>
     ${c && !(c.status === "pending" && !c.email_verified_at) ? `<dt>${esc(t("meClaim"))}</dt><dd>${esc(ST[c.status] || "")}</dd>` : ""}
@@ -2022,6 +2061,7 @@ function renderMe(app) {
   $("#me-email").textContent = me.email || "—";
   const ne = $("#me-newemail"); if (ne) ne.textContent = t("meEmailPending", me.newEmail);
   const ee = $("#me-email-edit"); if (ee) ee.onclick = openEmailChange;
+  const pe = $("#me-pw-edit"); if (pe) pe.onclick = openPwChange;
   $("#me-name-edit").onclick = () => editName();
 
 }
@@ -2042,6 +2082,37 @@ function editName() {
   };
 }
 /* マイページ：メールアドレスの変更（新しいアドレスに確認のメールを送る） */
+/* マイページ：パスワードの変更（メールアドレスで登録した人だけ）。今のパスワードで本人か確かめてから変える */
+function openPwChange() {
+  const v = modal(`<form class="mbox auth-card" novalidate><h2>${esc(t("mePwChange"))}</h2>
+    ${pwField("pw-cur", "current-password", t("pwCurL"))}
+    ${pwField("pw-new", "new-password", t("pwNewL"))}${pwRuleList()}${pwField("pw-new2", "new-password", t("pw2L"))}
+    <button class="btn solid wide" type="submit">${esc(t("newPwSave"))}</button><div class="msg" id="cp-msg" aria-live="polite"></div></form>`);
+  const form = v.querySelector("form"), msg = v.querySelector("#cp-msg"), setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
+  const email = (S.ME && S.ME.email) || "";
+  bindPwUi(v, () => email);
+  v.querySelector("#pw-cur").focus();
+  form.onsubmit = async e => {
+    e.preventDefault(); if (S.busy) return;
+    const cur = v.querySelector("#pw-cur").value, pw = v.querySelector("#pw-new").value, pw2 = v.querySelector("#pw-new2").value;
+    if (!cur) return setMsg(t("ePwEmpty"), 1);
+    if (cur === pw) return setMsg(t("ePwSame"), 1);
+    S.busy = true;
+    try {
+      busyOn(form, t("verifying"));
+      const chk = await sb.auth.signInWithPassword({ email, password: cur });
+      if (chk.error) { busyOff(form); return setMsg(t("eCurPw"), 1); }
+      busyOn(form, t("pwChecking"));
+      const okPw = await checkNewPw(pw, pw2, email, setMsg);
+      if (!okPw) { busyOff(form); return; }
+      busyOn(form, t("saving2"));
+      const { error } = await sb.auth.updateUser({ password: pw });
+      busyOff(form);
+      if (error) return setMsg(authErr(error), 1);
+      v.close(); toast(t("newPwDone"));
+    } finally { S.busy = false; }
+  };
+}
 function openEmailChange() {
   const v = modal(`<form class="mbox" novalidate><h2>${esc(t("emChangeTitle"))}</h2>
     <label class="lb small" for="em-new"><b>${esc(t("emNewL"))}</b></label><input id="em-new" type="email" class="box" autocomplete="email" maxlength="120" spellcheck="false" autocapitalize="off">

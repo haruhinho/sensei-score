@@ -683,5 +683,13 @@ Object.assign(T.ja, { suRestart:"別のメールアドレスで登録する" });
 Object.assign(T.en, { suRestart:"Use a different email" });
 Object.assign(T.ja, { codeSentTo:"6桁の確認コードを、次のメールアドレスに送りました。", codeSendingTo:"確認コードを、次のメールアドレスに送っています。" });
 Object.assign(T.en, { codeSentTo:"We sent a 6-digit code to:", codeSendingTo:"Sending a code to:" });
+Object.assign(T.ja, { sending:"送っています…", sendingCode:"確認コードを送っています…", verifying:"確認しています…", saving2:"保存しています…", pwChecking:"パスワードが安全か確認しています…",
+  rsLead:"登録したメールアドレスを入力してください。再設定用の確認コードを送ります。", rsSendCode:"確認コードを送る", rsCodeHow:"メールに書かれた6桁のコードを入力すると、新しいパスワードを決める画面に進みます。登録されていないアドレスには、メールは届きません。",
+  rsRestart:"ログインに戻る", rsCodeOk:"確認できました。新しいパスワードを決めてください。" });
+Object.assign(T.en, { sending:"Sending…", sendingCode:"Sending the code…", verifying:"Checking…", saving2:"Saving…", pwChecking:"Checking that your password is safe…",
+  rsLead:"Enter the email you signed up with. We will send a code to reset your password.", rsSendCode:"Send code", rsCodeHow:"Enter the 6-digit code from the email to choose a new password. Nothing is sent to addresses that are not registered.",
+  rsRestart:"Back to log in", rsCodeOk:"Confirmed. Choose a new password." });
+Object.assign(T.ja, { mePwChange:"パスワードを変更する", pwCurL:"今のパスワード", eCurPw:"今のパスワードが違います。" });
+Object.assign(T.en, { mePwChange:"Change password", pwCurL:"Current password", eCurPw:"Your current password is not correct." });
 export const TERMS_VERSION="2026-10-20";
 export { T, LEGAL, PREFS, ENACTED };
