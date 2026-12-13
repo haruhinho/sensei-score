@@ -1560,7 +1560,7 @@ function askName() {
     S.ME.name = name; S.ME.hasName = true; v.dataset.req = ""; v.close(); toast(t("nameSaved")); renderAuth(); render();
   };
 }
-const SIGNUP_LINK_FALLBACK = true;
+const SIGNUP_LINK_FALLBACK = false;
 /* 新規登録：メールで届いた6桁の確認コードを入力して、登録を完了する */
 function renderSignupCode(app, email, done) {
   const form = app.querySelector("#lg-form"); if (!form) return;
