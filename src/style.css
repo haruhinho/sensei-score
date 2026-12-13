@@ -692,3 +692,5 @@ p.note{width:fit-content;min-width:min(240px,100%);max-width:min(420px,100%);min
 .mk2.warn{color:var(--bad,#C8102E)}
 .mk2.ok{color:var(--good,#1A7F37)}
 @media (max-width:640px){.adc-d{grid-template-columns:1fr}.adc-d dt{margin-top:4px}}
+.edited{margin-left:8px;font-size:13px;color:var(--sub);font-weight:400}
+.del.edl{color:var(--ink)}

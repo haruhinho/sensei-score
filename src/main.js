@@ -91,7 +91,7 @@ window.addEventListener("hashchange", () => {
   if (nv === "admin") invalidate("admin");
   if (nv === "me") invalidate("me", "myclaims");
   if (nv === "faculty") invalidate("myclaims");
-  S.animNext = true; S.form = null; S.claimEdit = false; S.claimStep = false; S.claimLocal = null; S.claimDoneLocal = false; if (!S.keepPending) S.pendingTeacher = ""; S.keepPending = false;
+  S.animNext = true; if (!S.keepForm) S.form = null; S.keepForm = false; S.claimEdit = false; S.claimStep = false; S.claimLocal = null; S.claimDoneLocal = false; if (!S.keepPending) S.pendingTeacher = ""; S.keepPending = false;
   const back = !!(history.state && history.state.k);
   curKey = histKey();
   wantY = back && SCR[curKey] ? SCR[curKey] : null; wantUntil = Date.now() + 1600;
@@ -473,10 +473,10 @@ function drawRevs(p, rs) {
     <article class="rev">
       <div class="sc"><div><small>${esc(t("ov"))}</small><span class="sq ${cls(r.q)}">${r.q.toFixed(1)}</span></div><div><small>${esc(t("diff"))}</small><span class="sq plain">${r.d.toFixed(1)}</span></div></div>
       <div class="bd">
-        <div class="l1"><span class="course">${esc(cName(r.course))}</span><span class="date">${fmtDate(r.at)}</span></div>
+        <div class="l1"><span class="course">${esc(cName(r.course))}</span><span class="date">${fmtDate(r.at)}${r.edited ? `<span class="edited">${esc(t("editedMark"))}</span>` : ""}</span></div>
         <div class="at">${r.again != null ? `<span>${esc(t("again"))}<b>${esc(r.again ? t("yes") : t("no"))}</b></span>` : ""}${r.att != null ? `<span>${esc(t("att"))}<b>${esc(r.att ? t("req") : t("opt"))}</b></span>` : ""}${r.grade ? `<span>${esc(t("grade"))}<b>${esc(G[r.grade] || r.grade)}</b></span>` : ""}</div>
         ${r.text ? trP(r.id, r.text, "note") : ""}${replyHTML(r, replies[r.id], canReply)}
-        <div class="ft">${trB(r.id, r.text)}<span class="ftr">${r.mine ? `<span class="mark me">${esc(t("mine"))}</span><button class="del" data-del="${esc(r.id)}">${esc(t("del"))}</button>` : reportBtn("review", r.id)}${S.ISADMIN ? adminHide("reviews", r.id) + adminDel("review", r.id) : ""}</span></div>
+        <div class="ft">${trB(r.id, r.text)}<span class="ftr">${r.mine ? `<span class="mark me">${esc(t("mine"))}</span><a class="del edl" href="#rate.${esc(p.id)}">${esc(t("edit"))}</a><button class="del" data-del="${esc(r.id)}">${esc(t("del"))}</button>` : reportBtn("review", r.id)}${S.ISADMIN ? adminHide("reviews", r.id) + adminDel("review", r.id) : ""}</span></div>
       </div>
     </article>`).join("") : `<div class="notice" style="margin-top:16px">${esc(rs.length ? t("noRevCourse") : t("noRev"))}</div>`;
   el.querySelectorAll("[data-del]").forEach(b => (b.onclick = async () => {
@@ -617,16 +617,19 @@ function renderRate(app, pid) {
   const u = uniById(p.uni) || { id: p.uni };
   if (S.AUTH !== "in") { app.innerHTML = `${crumb(["#p." + pid, "← " + pName(p)])}<div class="notice"><b>${esc(t("needLoginRate"))}</b>${loginLink()}</div>`; autoAuth(); return; }
   // 同じ先生へのレビューは1アカウント（1メールアドレス）につき1件まで
-  const mine = need("myrev:" + pid, async () => { const { data, error } = await sb.from("reviews").select("id").eq("professor_id", pid).eq("user_id", S.MYID).limit(1); if (error) throw error; return data.length > 0; });
+  // すでにこの先生のレビューがあるときは、新しく書くのではなく、そのレビューを編集する
+  const mine = need("myrev:" + pid, async () => { const { data, error } = await sb.from("reviews").select("id,course,quality,difficulty,would_take_again,attendance_required,grade,body,status").eq("professor_id", pid).eq("user_id", S.MYID).limit(1); if (error) throw error; return data[0] || null; });
   if (mine === undefined) { app.innerHTML = LOADING(); return; }
-  if (mine === true) { app.innerHTML = `${crumb(["#home", t("top")], ["#p." + pid, pName(p)], [null, t("evalCrumb")])}<div class="notice"><b>${esc(t("alreadyRated"))}</b> <a href="#me">${esc(t("me"))}</a></div>`; return; }
-  if (!S.form || S.form.kind !== "rate" || S.form.pid !== pid) S.form = { kind: "rate", pid, course: "", q: null, d: null, again: null, att: null, grade: "", text: "" };
+  if (mine && mine.status !== "published") { app.innerHTML = `${crumb(["#home", t("top")], ["#p." + pid, pName(p)], [null, t("evalCrumb")])}<div class="notice"><b>${esc(t("editLockedHidden"))}</b></div>`; return; }
+  if (!S.form || S.form.kind !== "rate" || S.form.pid !== pid) S.form = mine
+    ? { kind: "rate", pid, editId: mine.id, course: mine.course, q: mine.quality, d: mine.difficulty, again: mine.would_take_again, att: mine.attendance_required, grade: mine.grade || "", text: mine.body || "" }
+    : { kind: "rate", pid, course: "", q: null, d: null, again: null, att: null, grade: "", text: "" };
   const f = S.form, rs = peek("revs:" + pid);
   const courses = Array.isArray(rs) ? [...new Set(rs.map(r => r.course))] : [];
   const q5 = t("q5"), d5 = t("d5"), G = t("grades");
   app.innerHTML = `
   ${crumb(["#home", t("top")], ["#u." + u.id, uName(u)], ["#p." + pid, pName(p)], [null, t("evalCrumb")])}
-  <section class="title"><h1>${esc(t("rateTitle", pName(p)))}</h1><p>${esc(t("rateLead"))} <a href="#guidelines">${esc(t("guideTitle"))}</a></p></section>
+  <section class="title"><h1>${esc(f.editId ? t("rateEditTitle", pName(p)) : t("rateTitle", pName(p)))}</h1><p>${esc(f.editId ? t("rateEditLead") : t("rateLead"))} <a href="#guidelines">${esc(t("guideTitle"))}</a></p></section>
   <form id="rf" novalidate style="display:flex;flex-direction:column;gap:20px">
     <div class="sheet">
       <div class="q"><label class="lb" for="f-course">${esc(t("course"))}<small>${esc(t("required"))}</small></label>
@@ -660,10 +663,10 @@ function renderRate(app, pid) {
     if (len > 350) return setMsg(t("eLong"), 1);
     S.busy = true; const btn = $("#f-sub"); btn.disabled = true; setMsg(len ? t("aiChecking") : t("posting"));
     try {
-      const res = await api("post-review", { professorId: pid, course, quality: f.q, difficulty: f.d, again: f.again, att: f.att, grade: f.grade || null, text, lang: S.LANG });
+      const res = await api("post-review", { editId: f.editId || undefined, professorId: pid, course, quality: f.q, difficulty: f.d, again: f.again, att: f.att, grade: f.grade || null, text, lang: S.LANG });
       if (!res.ok) { setMsg(""); checkBox($("#f-check"), res.check, ta, 350); return; }
       S.form = null; S.profCourse = ""; invalidate("myrev", "revs:" + pid, "profs:" + p.uni, "prof:" + pid, "me");
-      go("p." + pid); toast(t("postedAI"));
+      go("p." + pid); toast(f.editId ? t("editedT") : t("postedAI"));
     } catch (err) { setMsg(errText(err), 1); }
     finally { S.busy = false; if (btn.isConnected) btn.disabled = false; }
   };
@@ -978,13 +981,15 @@ function drawExams(p, list) {
   el.innerHTML = `<p class="examwarn">${esc(t("examWarn"))}</p><div class="tabbar exbar"><a class="btn sm solid" href="#exam.${esc(p.id)}">${esc(t("shareExam"))}</a></div>
   ${list.length ? list.map((x, i) => `
     <article class="ex">
-      <div><div class="t">${esc(examTitle(x))}</div><div class="m"><span>${esc(cName(x.course))}</span><span>${esc(examSummary(x))}</span><span>${esc(t("sharedOn", fmtDate(x.created_at)))}</span></div></div>
+      <div><div class="t">${esc(examTitle(x))}</div><div class="m"><span>${esc(cName(x.course))}</span><span>${esc(examSummary(x))}</span><span>${esc(t("sharedOn", fmtDate(x.created_at)))}${x.edited_at ? `<span class="edited">${esc(t("editedMark"))}</span>` : ""}</span></div></div>
       <div class="exbtns"><button class="lnkbtn" data-open="${i}">${esc(t("view"))}</button><button class="lnkbtn" data-dl="${i}">${esc(t("download"))}</button></div>
       ${x.memo ? trP(x.id, x.memo, "note") : ""}
-      <div class="ft">${x.memo ? trB(x.id, x.memo) : ""}<span class="ftr">${x.is_mine ? `<span class="mark me">${esc(t("myShare"))}</span><button class="del" data-edel="${i}">${esc(t("del"))}</button>` : reportBtn("exam", x.id)}${S.ISADMIN ? adminHide("exams", x.id) + adminDel("exam", x.id) : ""}</span></div>
+      <div class="ft">${x.memo ? trB(x.id, x.memo) : ""}<span class="ftr">${x.is_mine ? `<span class="mark me">${esc(t("myShare"))}</span><button class="del edl" data-eedit="${i}">${esc(t("edit"))}</button><button class="del" data-edel="${i}">${esc(t("del"))}</button>` : reportBtn("exam", x.id)}${S.ISADMIN ? adminHide("exams", x.id) + adminDel("exam", x.id) : ""}</span></div>
     </article>`).join("") : `<div class="notice" style="margin-top:16px">${esc(t("noExam"))}</div>`}`;
   el.querySelectorAll("[data-open]").forEach(b => (b.onclick = () => openExam(list[+b.dataset.open])));
   el.querySelectorAll("[data-dl]").forEach(b => (b.onclick = async () => { b.disabled = true; try { await downloadExam(list[+b.dataset.dl]); } finally { b.disabled = false; } }));
+  // 自分の共有の編集：ファイル以外（授業名・年度・学期・種類・メモ）を直せる
+  el.querySelectorAll("[data-eedit]").forEach(b => (b.onclick = () => { const x = list[+b.dataset.eedit]; S.form = { kind: "exam", pid: p.id, editId: x.id, course: x.course, year: String(x.year), term: x.term, ekind: x.kind, kindNote: x.kind_note || "", items: [], text: x.memo || "", a1: true, a2: true }; S.keepForm = true; go("exam." + p.id); }));
   el.querySelectorAll("[data-edel]").forEach(b => (b.onclick = async () => {
     if (!(await askDelete(t("cfExam")))) return;
     try { await api("delete-exam", { id: list[+b.dataset.edel].id }); invalidate("exams:" + p.id, "me"); toast(t("deleted")); render(); }
@@ -1041,7 +1046,7 @@ function renderExamForm(app, pid) {
   const courses = Array.isArray(rs) ? [...new Set(rs.map(r => r.course))] : [];
   app.innerHTML = `
   ${crumb(["#home", t("top")], ["#u." + u.id, uName(u)], ["#p." + pid, pName(p)], [null, t("examCrumb")])}
-  <section class="title"><h1>${esc(t("shareExam"))}</h1><p class="lead">${esc(t("examLead", pName(p)))}</p><p class="examwarn">${esc(t("examWarn"))}</p></section>
+  <section class="title"><h1>${esc(f.editId ? t("editExam") : t("shareExam"))}</h1><p class="lead">${esc(f.editId ? t("editExamLead") : t("examLead", pName(p)))}</p>${f.editId ? "" : `<p class="examwarn">${esc(t("examWarn"))}</p>`}</section>
   <form id="ef" novalidate style="display:flex;flex-direction:column;gap:20px">
     <div class="sheet">
       <div class="q"><label class="lb" for="e-course">${esc(t("course"))}<small>${esc(t("required"))}</small></label><div><input id="e-course" type="text" list="ecl" maxlength="60" value="${esc(f.course)}"><datalist id="ecl">${courses.map(c => `<option value="${esc(c)}"></option>`).join("")}</datalist></div></div>
@@ -1049,8 +1054,8 @@ function renderExamForm(app, pid) {
       <div class="q"><span class="lb">${esc(t("term"))}<small>${esc(t("required"))}</small></span>${chips("e-term", TERMS, f.term, o => t("terms")[o])}</div>
       <div class="q"><span class="lb">${esc(t("kind"))}<small>${esc(t("required"))}</small></span><div style="min-width:0">${chips("e-kind", KINDS, f.ekind, o => t("kinds")[o])}
         <div id="e-knw" ${f.ekind === "その他" ? "" : "hidden"} style="margin-top:12px"><label class="lb" for="e-knote" style="display:block;margin-bottom:4px">${esc(t("eKindNoteQ"))}</label><input id="e-knote" type="text" maxlength="30" value="${esc(f.kindNote || "")}"></div></div></div>
-      <div class="q"><label class="lb" for="e-file">${esc(t("photos"))}<small>${esc(t("photosRule"))}</small></label>
-        <div style="display:flex;flex-direction:column;gap:10px;min-width:0"><input id="e-file" type="file" accept="image/jpeg,image/png,image/webp,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,application/pdf" multiple><div class="thumbs" id="e-thumbs"></div><span class="small sub" id="e-fmsg"></span></div></div>
+      ${f.editId ? "" : `      <div class="q"><label class="lb" for="e-file">${esc(t("photos"))}<small>${esc(t("photosRule"))}</small></label>
+        <div style="display:flex;flex-direction:column;gap:10px;min-width:0"><input id="e-file" type="file" accept="image/jpeg,image/png,image/webp,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,application/pdf" multiple><div class="thumbs" id="e-thumbs"></div><span class="small sub" id="e-fmsg"></span></div></div>`}
       <div class="q"><label class="lb" for="f-text">${esc(t("memo"))}<small>${esc(t("memoRule"))}</small></label>
         <div><div class="letter"><textarea id="f-text" maxlength="300" rows="4">${esc(f.text)}</textarea></div></div></div>
       <div class="q qc"><span class="lb">${esc(t("confirm"))}<small>${esc(t("required"))}</small></span><div style="display:flex;flex-direction:column;gap:8px">
@@ -1058,7 +1063,7 @@ function renderExamForm(app, pid) {
         <label class="agree"><input type="checkbox" id="e-a2" ${f.a2 ? "checked" : ""}>${esc(t("agree2"))}</label></div></div>
     </div>
     <div id="f-check"></div>
-    <div class="row"><button class="btn solid" type="submit" id="f-sub">${esc(t("share"))}</button><a class="btn" href="#p.${esc(pid)}">${esc(t("cancel"))}</a><span class="msg" id="f-msg"></span></div>
+    <div class="row"><button class="btn solid" type="submit" id="f-sub">${esc(f.editId ? t("saveEdit") : t("share"))}</button><a class="btn" href="#p.${esc(pid)}">${esc(t("cancel"))}</a><span class="msg" id="f-msg"></span></div>
   </form>`;
   bindChoice("e-term", v => (f.term = v), true); bindChoice("e-kind", v => { f.ekind = v; $("#e-knw").hidden = v !== "その他"; if (v === "その他") $("#e-knote").focus(); }, true);
   $("#e-knote").oninput = e => { f.kindNote = e.target.value; f.started = true; };
@@ -1067,7 +1072,7 @@ function renderExamForm(app, pid) {
   $("#e-a1").onchange = e => (f.a1 = e.target.checked); $("#e-a2").onchange = e => (f.a2 = e.target.checked);
   const ta = $("#f-text"); ta.oninput = e => { f.text = e.target.value; f.started = true; };
   const drawThumbs = () => {
-    const box = $("#e-thumbs"); box.innerHTML = "";
+    const box = $("#e-thumbs"); if (!box) return; box.innerHTML = "";
     f.items.forEach((it, i) => {
       const w = document.createElement("div"); w.className = "th" + (it.ext === "jpg" ? "" : " doc");
       if (it.ext === "jpg") { const im = new Image(); im.src = "data:image/jpeg;base64," + it.data; im.alt = t("pageN", i + 1); w.appendChild(im); }
@@ -1080,7 +1085,7 @@ function renderExamForm(app, pid) {
   drawThumbs();
   const DOC_EXT = ["pdf", "docx", "pptx", "xlsx", "doc", "ppt", "xls"];
   const readB64 = file => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).replace(/^data:[^,]*,/, "")); r.onerror = rej; r.readAsDataURL(file); });
-  $("#e-file").onchange = async e => {
+  if ($("#e-file")) $("#e-file").onchange = async e => {
     const files = [...e.target.files]; e.target.value = ""; const fm = $("#e-fmsg"); f.started = true; fm.textContent = "";
     for (const file of files) {
       if (f.items.length >= 5) { fm.textContent = t("max6"); break; }
@@ -1104,13 +1109,13 @@ function renderExamForm(app, pid) {
     if (!f.term) return setMsg(t("eTerm"), 1);
     if (!f.ekind) return setMsg(t("eKind"), 1);
     if (f.ekind === "その他" && !String(f.kindNote || "").trim()) return setMsg(t("eKindNote"), 1);
-    if (!f.items.length) return setMsg(t("ePhoto"), 1);
+    if (!f.editId && !f.items.length) return setMsg(t("ePhoto"), 1);
     if (!f.a1 || !f.a2) return setMsg(t("eAgree"), 1);
-    S.busy = true; const btn = $("#f-sub"); btn.disabled = true; setMsg(memo ? t("aiMemo") : t("saving", f.items.length, f.items.length));
+    S.busy = true; const btn = $("#f-sub"); btn.disabled = true; setMsg(memo ? t("aiMemo") : f.editId ? t("posting") : t("saving", f.items.length, f.items.length));
     try {
-      const res = await api("post-exam", { professorId: pid, course, year: Number(f.year), term: f.term, kind: f.ekind, memo, kindNote: f.ekind === "その他" ? String(f.kindNote || "").trim().slice(0, 30) : "", files: f.items.map(x => ({ ext: x.ext, name: x.name, data: x.data })), lang: S.LANG });
+      const res = await api("post-exam", { editId: f.editId || undefined, professorId: pid, course, year: Number(f.year), term: f.term, kind: f.ekind, memo, kindNote: f.ekind === "その他" ? String(f.kindNote || "").trim().slice(0, 30) : "", files: f.items.map(x => ({ ext: x.ext, name: x.name, data: x.data })), lang: S.LANG });
       if (!res.ok) { setMsg(""); checkBox($("#f-check"), res.check, ta, 300); return; }
-      S.form = null; S.profTab = "exam"; invalidate("exams:" + pid, "me"); go("p." + pid); toast(t("shared"));
+      const was = f.editId; S.form = null; S.profTab = "exam"; invalidate("exams:" + pid, "me"); go("p." + pid); toast(was ? t("editedT") : t("shared"));
     } catch (err) { setMsg(errText(err), 1); }
     finally { S.busy = false; if (btn.isConnected) btn.disabled = false; }
   };
@@ -1688,10 +1693,10 @@ function renderClaimCode(app, head, c) {
   const inp = $("#cc-code"), msg = $("#cc-msg"), rs = $("#cc-resend"), setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
   inp.oninput = () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 6); if (inp.value.length === 6 && c.id) $("#ccf").requestSubmit(); };
   inp.focus({ preventScroll: true });
-  // 再送は30秒あけてから（短い間に何通も送られないように）
+  // 再送は2分あけてから（短い間に何通も送られないように）
   const tick = () => {
     if (!rs.isConnected) return;
-    const left = c.sending ? 30 : Math.ceil(((S.codeSentAt || 0) + 30e3 - Date.now()) / 1000);
+    const left = c.sending ? 120 : Math.ceil(((S.codeSentAt || 0) + 120e3 - Date.now()) / 1000);
     rs.disabled = left > 0; rs.textContent = left > 0 ? t("cResendIn", left) : t("cResend");
     if (left > 0 && !c.sending) setTimeout(tick, 1000);
   };
@@ -2027,8 +2032,9 @@ async function loadAdmin() {
   const pids = [...new Set([...tr, ...te, ...cl.data, ...rem.data, ...hr.data, ...he.data].map(r => r.professor_id).filter(Boolean))];
   const names = {};
   if (pids.length) ((await sb.from("professors").select("id,name,name_en").in("id", pids)).data || []).forEach(p => (names[p.id] = { name: p.name || "", en: p.name_en || "" }));
-  const cpids = [...new Set(cl.data.map(c => c.professor_id).filter(Boolean))], revN = {};
-  if (cpids.length) ((await sb.from("reviews").select("professor_id").in("professor_id", cpids)).data || []).forEach(r => (revN[r.professor_id] = (revN[r.professor_id] || 0) + 1));
+  // 通報された投稿の編集前の内容（管理者だけが見られる）
+  const eids = [...new Set(rep.data.filter(r => r.kind === "review" || r.kind === "exam").map(r => r.target_id))], edits = {};
+  if (eids.length) ((await sb.from("post_edits").select("target_id,before,created_at").in("target_id", eids).order("created_at", { ascending: false })).data || []).forEach(e => (edits[e.target_id] || (edits[e.target_id] = [])).push(e));
   const nm = pid => (names[pid] ? pName(names[pid]) : "");
   const targets = {};
   tr.forEach(r => (targets["review|" + r.id] = { text: r.body, title: `${nm(r.professor_id)}　${r.course}`, href: "#p." + r.professor_id, hidden: r.status === "hidden", table: "reviews" }));
@@ -2040,7 +2046,7 @@ async function loadAdmin() {
     ...hs.data.map(r => ({ id: r.id, kind: "school", table: "school_ratings", title: uName(uniById(r.university_id)), text: r.body || "", href: "#school." + r.university_id })),
     ...he.data.map(r => ({ id: r.id, kind: "exam", table: "exams", title: `${nm(r.professor_id)}　${r.course}`, text: r.memo || "", href: "#p." + r.professor_id })),
   ];
-  return { reports: rep.data, removals: rem.data, claims: cl.data, targets, log: lg.data, hidden, pst, names, revN };
+  return { reports: rep.data, removals: rem.data, claims: cl.data, targets, log: lg.data, hidden, pst, names, edits };
 }
 /* 管理画面の部品：どの欄も同じ形のカードで表示する */
 const fmtDT = s => { if (!s) return ""; const d = new Date(s); return isNaN(d) ? "" : `${fmtDate(s)} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
@@ -2090,7 +2096,7 @@ function renderAdmin(app) {
     rows: [[t("cEmail"), `<span class="sel">${esc(str(c.email, 120))}</span>`], ...(c.title ? [[t("cTitle"), esc(str(c.title, 40))]] : [])],
     acts: c.status === "pending" ? `<button class="btn sm solid" data-cl="ok|${esc(c.id)}">${esc(t("approve"))}</button><button class="btn sm" data-cl="ng|${esc(c.id)}">${esc(t("reject"))}</button>`
       : c.status === "approved" ? `<button class="btn sm danger" data-cl="ng|${esc(c.id)}">${esc(t("revokeApprove"))}</button>`
-      : `<button class="btn sm" data-cl="ok|${esc(c.id)}">${esc(t("approve"))}</button>${n ? (d.revN[c.professor_id] ? `<span class="sub small">${esc(t("cantDelHasRev", d.revN[c.professor_id]))}</span>` : `<button class="btn sm danger" data-pdel="${esc(c.professor_id)}">${esc(t("delProf"))}</button>`) : ""}`,
+      : `<button class="btn sm" data-cl="ok|${esc(c.id)}">${esc(t("approve"))}</button>`,
   }); }).join("") : none(tabOf("claims") === "done" ? "admNoneDone" : "noClaims");
 
   // ---- 通報（投稿ごとにまとめる。未対応・対応済みは管理者が決める） ----
@@ -2111,7 +2117,8 @@ function renderAdmin(app) {
     const state = !tg ? t("stGone") : tg.hidden ? t("stHiddenNow") : t("stShownNow");
     const rows = [[t("admState"), `<span class="mk2 ${!tg || tg.hidden ? "warn" : "ok"}">${esc(state)}</span>`],
       ...g.list.slice().sort((a, b) => (a.created_at < b.created_at ? -1 : 1)).map(r => [fmtDT(r.created_at), esc((r.reasons || [r.reason]).map(k => R[k] || k).join("・")) + (r.note ? `<br>${esc(str(r.note, 200))}` : "")]),
-      ...(lg.length ? [[t("admHistory"), history(lg)]] : [])];
+      ...(lg.length ? [[t("admHistory"), history(lg)]] : []),
+      ...(d.edits[g.id] || []).map(e => [t("admBefore", fmtDT(e.created_at)), esc([e.before.course, e.before.body || e.before.memo || ""].filter(Boolean).join("　"))])];
     return admCard({
       st: g.open ? t("admOpen") : t("admDone"), stCls: g.open ? "warn" : "ok", kind: K[g.kind] || g.kind,
       title: tg ? tg.title : snap ? snap.title : t("targetGone"), href: tg ? tg.href : "",
@@ -2210,13 +2217,7 @@ function renderAdmin(app) {
     if (r2.error) return toast(t("reportFail"));
     invalidate("admin", "profs", "prof"); toast(dcs === "ok" ? t("approved") : t("rejectedT")); render();
   }));
-  app.querySelectorAll("[data-pdel]").forEach(b => (b.onclick = async () => {
-    const pid = b.dataset.pdel;
-    if (!(await askConfirm({ title: t("cfDelProf"), body: t("cfDelProfBody"), ok: t("delProf") }))) return;
-    const { error } = await sb.from("professors").delete().eq("id", pid);
-    if (error) return toast(t("delFail"));
-    invalidate("admin", "profs", "prof", "me"); toast(t("deleted")); render();
-  }));
+
   app.querySelectorAll("[data-rst]").forEach(b => (b.onclick = async () => {
     const [id, st] = b.dataset.rst.split("|");
     const { error } = await sb.from("removal_requests").update({ status: st, done_at: st === "done" ? new Date().toISOString() : null }).eq("id", id);

@@ -204,6 +204,7 @@ ja:{
   ["ログインの方法を教えてください。",["Googleアカウント、またはメールアドレスとパスワードでログインできます。画面右上の「ログイン」または「新規登録」から始めてください。","Googleで続ける場合は、使うGoogleアカウントを一覧から選べます。","パスワードを忘れた場合は、ログイン画面の「パスワードを忘れた方」から再設定できます。"]],
   ["誰がレビューを書けますか？",["ログインした方が書けます。ログインしていない方は、閲覧のみできます。","先生のレビューは、実際に受講した授業について、1人の先生につき1件までです。","大学の評価は、1つの大学につき1人1件までです。","書き直したい場合は、マイページから削除してから、もう一度投稿してください。"]],
   ["探している先生が見つかりません。",["名前の一部、ひらがな、ローマ字でも検索できます。","それでも見つからない場合は、ログインしたうえで、検索結果の下にある「先生を追加する」から、ご自身で追加できます。大学が見つからない場合も、「大学を追加する」から追加できます。","ご自身で追加するのが難しい場合は、お問い合わせ先から掲載をご依頼ください。運営が確認したうえで追加します。"]],
+  ["投稿した内容を直したいです。",["先生のレビューは、先生のページの自分のレビューにある「編集」から直せます（同じ先生をもう一度評価しようとしたときも、編集の画面になります）。","共有した過去問・資料は、授業名・年度・学期・種類・メモを「編集」から直せます。ファイルは変えられないので、変えたいときは削除して共有し直してください。","編集した投稿には「編集済み」と表示されます。通報されて運営が確認しているあいだは編集できません。"]],
   ["自分のレビューを消したいです。",["ログインした状態で、画面右上のご自身の名前（またはメールアドレス）を押してマイページを開き、消したいレビューの「削除」を押してください。","大学の評価や、共有した過去問・資料、追加した先生・大学も、マイページから同じように削除できます。追加した先生・大学が20件を超える場合は、最新の5件と、名前で探す欄が表示されます。"]],
   ["不適切なレビューや過去問・資料を見つけました。",["それぞれの「通報」から理由を選んで送ってください。運営が確認し、評価ガイドラインに反するものは非表示または削除します。"]],
   ["「通報」と「削除依頼」は何が違いますか？",["「通報」は、気になった投稿1件に、理由を選ぶだけで知らせる手軽な方法です。","「削除依頼」は、先生のページ全体や複数の投稿、著作権の侵害などについて、お名前と理由を添えて正式に削除を求める手続きです。運営が確認し、結果をアカウントのメールアドレスにお知らせします。","削除依頼を送るには、ログインが必要です。"]],
@@ -278,6 +279,7 @@ en:{
   ["How do I sign in?",["Sign in with a Google account, or with an email address and password. Start from “Log in” or “Sign up” at the top right.","With Google, you can choose which Google account to use from the list.","If you forget your password, reset it from “Forgot your password?” on the sign-in screen."]],
   ["Who can write reviews?",["Anyone who is signed in. Visitors who are not signed in can read only.","You can post one review per professor, about a course you actually took.","You can post one rating per university.","To rewrite a post, delete it from My page and post again."]],
   ["I can’t find a professor.",["Try part of the name, hiragana or romaji.","If they are still missing, sign in and use “Add a professor” below the search results to add them yourself. Missing universities can be added with “Add a university”.","If you can’t add them yourself, ask us via the contact address. The site team checks every request before adding a professor."]],
+  ["How do I edit my post?",["Use “Edit” on your own review on the professor’s page (trying to rate the same professor again also opens the editor).","For shared materials, you can edit the course, year, term, type and note. Files cannot be changed — delete and share again to replace them.","Edited posts are marked “Edited”. Posts under review after a report cannot be edited."]],
   ["How do I delete my review?",["While signed in, click your name at the top right to open My page, then press “Delete” next to the review.","University ratings, past exams you shared, and professors or universities you added can be deleted from My page in the same way. If you added more than 20, the latest 5 are shown with a search box."]],
   ["I found an inappropriate review or past exam.",["Press “Report” on it and choose a reason. The site team reviews reports and hides or deletes content that breaks the guidelines."]],
   ["What is the difference between “Report” and a removal request?",["“Report” is a quick way to flag a single post by choosing a reason.","A removal request is a formal request, with your name and reasons, to remove a whole professor page, several posts or content that infringes copyright. The site team reviews it and sends the result to your account email.","You need to be signed in to send a removal request."]],
@@ -653,5 +655,15 @@ Object.assign(T.ja, { repGone:"いまは見られない投稿" });
 Object.assign(T.en, { repGone:"Post no longer visible" });
 Object.assign(T.ja, { cCodeSending:" に、確認コードを送っています。", cStillSending:"確認コードを送っています。メールが届いたら、もう一度押してください。" });
 Object.assign(T.en, { cCodeSending:" — sending the code to this address…", cStillSending:"Sending the code. Try again once the email arrives." });
+Object.assign(T.ja, { edit:"編集", editedMark:"編集済み", editedT:"編集しました", saveEdit:"保存する",
+  rateEditTitle:n=>`${n} 先生へのレビューを編集する`, rateEditLead:"編集すると、レビューに「編集済み」と表示されます。コメントはもう一度AIで確認します。",
+  editExam:"共有した過去問・資料を編集する", editExamLead:"授業名・年度・学期・種類・メモを直せます。ファイルは変えられません。ファイルを変えたいときは、削除して共有し直してください。編集すると「編集済み」と表示されます。",
+  editLockedRep:"この投稿は通報されていて、運営が確認しています。確認が終わるまで編集できません。", editLockedHidden:"この投稿は非表示になっているため、編集できません。" });
+Object.assign(T.en, { edit:"Edit", editedMark:"Edited", editedT:"Saved your changes", saveEdit:"Save",
+  rateEditTitle:n=>`Edit your review of ${n}`, rateEditLead:"Edited reviews are marked “Edited”. Your comment is checked by AI again.",
+  editExam:"Edit your shared material", editExamLead:"You can change the course, year, term, type and note. Files cannot be changed — delete and share again to replace them. Edited items are marked “Edited”.",
+  editLockedRep:"This post has been reported and is under review. You can edit it after the review.", editLockedHidden:"This post is hidden and cannot be edited." });
+Object.assign(T.ja, { admBefore:d=>`編集前（${d}に編集）` });
+Object.assign(T.en, { admBefore:d=>`Before edit (${d})` });
 export const TERMS_VERSION="2026-10-20";
 export { T, LEGAL, PREFS, ENACTED };

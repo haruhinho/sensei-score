@@ -2,7 +2,7 @@
 import { handler, json, fail, readJson, requireUser, db, str, isUuid, sendMail, sha256hex, isFreeMail } from "../../server/lib.js";
 
 const CODE_MIN = 15;             // コードの有効期限（分）
-const GAP_SEC = 30;              // 同じ人が続けて送れる間隔（連打や大量送信を防ぐ）
+const GAP_SEC = 120;             // 同じ人が続けて送れる間隔（2分。連打や大量送信を防ぐ）
 const PER_USER_DAY = 6, PER_EMAIL_DAY = 5;
 
 export const pepper = env => env.CODE_PEPPER || env.SUPABASE_SERVICE_ROLE_KEY;

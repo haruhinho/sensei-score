@@ -95,7 +95,7 @@ export const rowToProf = r => (r.dept_en && r.dept && DEPT_EN.set(r.university_i
 });
 export const rowToRev = r => ({
   id: r.id, profId: r.professor_id, course: r.course, q: r.quality, d: r.difficulty, again: r.would_take_again,
-  att: r.attendance_required, grade: r.grade || "", text: r.body, at: r.created_at, mine: !!r.is_mine,
+  att: r.attendance_required, grade: r.grade || "", text: r.body, at: r.created_at, mine: !!r.is_mine, edited: r.edited_at || null,
 });
 export const SCATS = [["rep", "評判", "Reputation"], ["loc", "立地", "Location"], ["car", "就職・キャリア", "Career prospects"], ["fac", "施設", "Facilities"], ["net", "ネット環境", "Internet"], ["food", "学食", "Food"], ["club", "サークル・部活", "Clubs"], ["life", "学生生活", "Social life"], ["safe", "治安", "Safety"], ["happy", "満足度", "Happiness"]];
 export const rowToSchool = r => ({ id: r.id, uni: r.university_id, s: Object.fromEntries(SCATS.map(([k]) => [k, r[k]])), text: r.body || "", at: r.created_at, mine: !!r.is_mine });
@@ -147,6 +147,8 @@ export function errText(e) {
   if (c === "not_signed_in") return t("needLoginRate");
   if (c === "image_too_large" || c === "file_too_large" || c === "too_large") return t("filesTooBig");
   if (c === "invalid_file" || c === "invalid_images") return t("badFile");
+  if (c === "locked_reported") return t("editLockedRep");
+  if (c === "locked_hidden") return t("editLockedHidden");
   if (c === "23505") return t("dupReview");
   return t("postFail");
 }
