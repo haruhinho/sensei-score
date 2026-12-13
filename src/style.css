@@ -709,3 +709,5 @@ html:lang(ja) p, html:lang(ja) li, html:lang(ja) .notice, html:lang(ja) .faclead
 #rs-form .msg, #lg-form .msg{margin-top:12px}
 .authm .mclose{z-index:6}
 .codelead + .lb{margin-top:6px}
+.msg{white-space:pre-line}
+.spamnote{font-weight:700}

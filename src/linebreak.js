@@ -40,6 +40,8 @@ function processText(node) {
   if (!text || text.length < 6 || !JP.test(text)) return;
   const par = node.parentNode;
   if (!par || par.nodeType !== 1) return;
+  // エラーや案内の短い文（.msg）は、文の終わり（。）で改行し、改行したところの「。」は消す
+  if (par.closest && par.closest(".msg")) { node.nodeValue = text.replace(/。(?=.)/g, "\n").replace(/。$/, ""); return; }
   for (let el = par; el && el.nodeType === 1; el = el.parentNode) { if (SKIP.has(el.nodeName.toUpperCase()) || el.isContentEditable) return; }
   const pts = breakPoints(text);
   if (!pts.length) return;

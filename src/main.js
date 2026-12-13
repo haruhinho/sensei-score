@@ -54,7 +54,7 @@ function route() {
   if (v === "all") return { v, id };
   if (["u", "p", "rate", "add", "school", "srate", "exam", "removal"].includes(v)) return { v: v === "u" ? "uni" : v === "p" ? "prof" : v, id };
   if (["help", "terms", "privacy", "cookies", "copyright", "contact"].includes(v)) return { v: "legal", id: v };
-  if (["guidelines", "admin", "faculty", "adduni", "me"].includes(v)) return { v };
+  if (["guidelines", "admin", "faculty", "adduni", "me", "bye"].includes(v)) return { v };
   if (["login", "signup", "reset", "newpw"].includes(v)) return { v: "login", id: v };
   return { v: "home" };
 }
@@ -173,7 +173,7 @@ function render() {
   const fn = {
     home: renderHome, uni: renderFind, prof: renderProf, rate: renderRate, add: renderAdd, school: renderSchool,
     srate: renderSRate, exam: renderExamForm, removal: renderRemoval, legal: renderLegal, guidelines: renderGuide,
-    admin: renderAdmin, faculty: renderFaculty, adduni: renderAddUni, all: renderAll, me: renderMe, login: renderLogin,
+    admin: renderAdmin, faculty: renderFaculty, adduni: renderAddUni, all: renderAll, me: renderMe, login: renderLogin, bye: renderBye,
     dept: (a, id) => renderDept(a, id, r.q), find: (a, id) => renderResults(a, id, r.q), unis: (a, id) => renderUniResults(a, id, r.q),
   }[r.v];
   fn(app, r.id);
@@ -1137,18 +1137,21 @@ function renderExamForm(app, pid) {
 /* ポップアップの共通の仕組み
    - 右上の×で閉じる（確認の質問だけは「はい・いいえ」で答える）。Escキーと外側のクリックでも閉じる
    - ブラウザの「戻る」を押したときは、後ろの画面を切り替えずに、まずポップアップを閉じる */
-const MODALS = []; let ignorePop = 0;
+const MODALS = []; let ignorePop = 0; const REOPEN = new Map();
 function modal(inner, klass) {
   const v = document.createElement("div"); v.className = klass || "modal"; v.setAttribute("role", "dialog"); v.setAttribute("aria-modal", "true");
   v.innerHTML = inner; document.body.appendChild(v);
   const box = v.querySelector(".mbox, .in");
   if (box && !box.classList.contains("cf") && !v.querySelector(".mclose")) box.insertAdjacentHTML("afterbegin", `<button type="button" class="mclose" data-close aria-label="${esc(t("close"))}">×</button>`);
-  const mid = Math.random().toString(36).slice(2); v._mid = mid; MODALS.push(v);
-  try { history.pushState({ ...(history.state || {}), modalId: mid }, ""); } catch {}
+  // 「進む」で開き直したときは、その履歴をそのまま使う（新しく足さない）
+  const mid = S.reopenMid || Math.random().toString(36).slice(2); v._mid = mid; MODALS.push(v);
+  if (S.reopenMid) S.reopenMid = null; else { try { history.pushState({ ...(history.state || {}), modalId: mid }, ""); } catch {} }
   let closed = false;
   const close = fromPop => {
     if (closed) return; closed = true;
     v.remove(); const i = MODALS.indexOf(v); if (i >= 0) MODALS.splice(i, 1);
+    if (v._onClose) v._onClose();
+    if (v._reopen && !v._noReopen) REOPEN.set(mid, v._reopen); else REOPEN.delete(mid);
     // ×などで閉じたときは、開いたときに足した履歴を1つ戻しておく（別の画面へ移った場合はそのまま）
     if (fromPop !== true) setTimeout(() => { if (history.state && history.state.modalId === mid) { ignorePop++; history.back(); } }, 0);
   };
@@ -1164,8 +1167,12 @@ window.addEventListener("popstate", e => {
   if (ignorePop) { ignorePop--; return; }
   if (MODALS.length) { const top = MODALS[MODALS.length - 1]; if (top.dataset.req) { try { history.pushState({ ...(history.state || {}), modalId: top._mid }, ""); } catch {} return; } top.close(true); return; }
   if (S.claimStep && route().v === "faculty") { S.claimStep = false; render(); return; }
-  // ポップアップを閉じたあとに残った履歴は、飛ばす
-  if (e.state && e.state.modalId) { ignorePop++; history.back(); }
+  // 「進む」でポップアップの履歴に来たら、開き直せるものは開き直す。それ以外の残った履歴は飛ばす
+  if (e.state && e.state.modalId) {
+    const re = REOPEN.get(e.state.modalId);
+    if (re) { REOPEN.delete(e.state.modalId); S.reopenMid = e.state.modalId; re(); return; }
+    ignorePop++; history.back();
+  }
 });
 function askConfirm({ title, body, detail, ok, danger = true }) {
   return new Promise(res => {
@@ -1403,12 +1410,18 @@ let authBox = null;
 function openAuth(mode) {
   if (!authBox || !authBox.isConnected) {
     authBox = modal(`<div class="mbox authm"><button type="button" class="mclose" data-close aria-label="${esc(t("close"))}">×</button><div class="authin"></div></div>`, "modal authmodal");
+    authBox._onClose = abandonRecovery;
+    // 戻るで閉じたあと「進む」を押したら、同じポップアップ（途中の画面）をもう一度開く
+    authBox._reopen = () => openAuth(S.authMode || "login");
   }
+  S.authMode = mode;
   const inner = authBox.querySelector(".authin");
   renderLogin(inner, mode, true);
   const f = inner.querySelector("#lg-email, #rs-email"); if (f) f.focus({ preventScroll: true });
 }
-function closeAuth() { if (authBox && authBox.isConnected) authBox.close(); authBox = null; }
+function closeAuth() { if (authBox && authBox.isConnected) { authBox._noReopen = true; authBox.close(); } authBox = null; }
+/* 再設定の途中（新しいパスワードを決めていない）でポップアップを閉じたら、ログアウトする */
+function abandonRecovery() { if (S.recoveryPending) { setRecoveryPending(false); sb.auth.signOut().catch(() => {}); toast(t("rsAbandoned")); } }
 function autoAuth() {
   if (S.AUTH !== "guest" || (authBox && authBox.isConnected) || S.autoAuthFor === location.hash) return;
   S.autoAuthFor = location.hash; openAuth("login");
@@ -1584,7 +1597,7 @@ function busyOn(root, text) {
 }
 function busyOff(root) { const card = root.closest(".auth-card") || root; const o = card.querySelector(":scope > .busyov"); if (o) o.remove(); }
 /* 読点（、）と文の終わり（。）で改行する（確認コードの画面の短い説明文） */
-const brComma = s => esc(s).replace(/([、。])(?=.)/g, "$1<br>");
+const brComma = s => esc(s).replace(/[、。](?=.)/g, "<br>").replace(/。$/, "");
 const PEND = { signup: "kohyo.pendingSignup", recovery: "kohyo.pendingReset" };
 const pendGet = type => { try { const v = JSON.parse(sessionStorage.getItem(PEND[type]) || "null"); return v && Date.now() - v.at < 3600e3 ? v : null; } catch { return null; } };
 const pendSet = (type, v) => { try { v ? sessionStorage.setItem(PEND[type], JSON.stringify(v)) : sessionStorage.removeItem(PEND[type]); } catch {} };
@@ -1595,7 +1608,7 @@ function renderEmailCode(app, type, email, onOk) {
   const form = app.querySelector("#lg-form, #rs-form"); if (!form) return;
   // コードの入力中は、Googleのボタンなどは隠して入力に集中できるようにする
   app.querySelectorAll("#lg-google, .auth-card .or, .auth-card .switch").forEach(x => (x.hidden = true));
-  form.innerHTML = `<div class="codelead"><p>${brComma(t("codeSentTo"))}<b class="nobr" style="display:block"></b></p><p>${brComma(t(type === "signup" ? "suCodeHow" : "rsCodeHow"))}</p><p>${brComma(t("cCodeSpam"))}</p></div>
+  form.innerHTML = `<div class="codelead"><p>${brComma(t("codeSentTo"))}<b class="nobr" style="display:block"></b></p><p>${brComma(t(type === "signup" ? "suCodeHow" : "rsCodeHow"))}</p><p class="spamnote">${brComma(t("spamNote"))}</p></div>
     <label class="lb small" for="su-code"><b>${esc(t("cCodeL"))}</b></label>
     <div class="coderow"><input id="su-code" class="box codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" spellcheck="false"><button class="btn solid" type="submit" id="su-ok">${esc(t("cCodeBtn"))}</button></div>
     <p class="small coderow2"><button type="button" class="linkbtn" id="su-resend"></button><button type="button" class="linkbtn" id="su-restart">${esc(t(type === "signup" ? "suRestart" : "rsRestart"))}</button></p>
@@ -1639,7 +1652,7 @@ function renderReset(app, inModal) {
   const form = app.querySelector("#rs-form");
   app.querySelector("[data-rsback]").addEventListener("click", () => pendSet("recovery", null), true);
   // コードの確認が済んだら、そのまま新しいパスワードを決める
-  const ok = () => { if (inModal) { closeAuth(); go("newpw"); } else go("newpw"); toast(t("rsCodeOk")); };
+  const ok = () => { setRecoveryPending(true); renderRecoveryPw(app, inModal); };
   const pend = pendGet("recovery");
   if (pend) return renderEmailCode(app, "recovery", pend.email, ok);
   form.onsubmit = async e => {
@@ -1653,6 +1666,34 @@ function renderReset(app, inModal) {
     // 登録の有無は知らせない（他人のアドレスが登録済みか探れないように）。登録がなければコードは届かない
     pendSet("recovery", { email: em, at: Date.now() });
     renderEmailCode(app, "recovery", em, ok);
+  };
+}
+/* パスワードの再設定：確認コードのあとに、その場で新しいパスワードを決める。
+   決めずに閉じたり読み込み直したりしたら、ログアウトする（メールだけでログインできてしまわないように） */
+function setRecoveryPending(on) { S.recoveryPending = on; try { on ? sessionStorage.setItem("kohyo.recovering", "1") : sessionStorage.removeItem("kohyo.recovering"); } catch {} }
+function renderRecoveryPw(app, inModal) {
+  app.innerHTML = `<section class="auth-card"><h1 class="${inModal ? "authh" : ""}">${esc(t("newPwTitle"))}</h1>
+    <form id="np-form" novalidate><p>${esc(t("rsNewLead"))}</p>${pwField("pw-new", "new-password", t("pwNewL"))}${pwRuleList()}${pwField("pw-new2", "new-password", t("pw2L"))}
+    <button class="btn solid wide" type="submit" id="np-send">${esc(t("newPwSave"))}</button><div class="msg" id="np-msg" aria-live="polite"></div></form></section>`;
+  const form = app.querySelector("#np-form"), msg = app.querySelector("#np-msg"), setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
+  const email = (S.SESSION && S.SESSION.user && S.SESSION.user.email) || "";
+  bindPwUi(app, () => email);
+  app.querySelector("#pw-new").focus();
+  form.onsubmit = async e => {
+    e.preventDefault(); if (S.busy) return;
+    const pw = app.querySelector("#pw-new").value, pw2 = app.querySelector("#pw-new2").value;
+    S.busy = true;
+    try {
+      busyOn(form, t("pwChecking"));
+      const okPw = await checkNewPw(pw, pw2, email, setMsg);
+      if (!okPw) { busyOff(form); return; }
+      busyOn(form, t("saving2"));
+      const { error } = await sb.auth.updateUser({ password: pw });
+      busyOff(form);
+      if (error) return setMsg(authErr(error), 1);
+      setRecoveryPending(false); toast(t("newPwDone"));
+      if (inModal) { authBox && (authBox._noReopen = true); closeAuth(); } else go("home");
+    } finally { S.busy = false; }
   };
 }
 /* 新しいパスワードを決める（再設定メールから戻ったとき・マイページから変更するとき） */
@@ -1794,7 +1835,7 @@ const claimErrText = e => { const c = e && e.code; return c === "code_wrong" ? t
 /* 本人確認：メールで届いた6桁のコードを入力する */
 function renderClaimCode(app, head, c) {
   app.innerHTML = `${head}<section class="facbox"><h2>${esc(t("cCodeTitle"))}</h2>
-  <div class="faclead codelead"><p id="cc-lead"></p><p>${esc(t("cCodeHow"))}</p><p>${esc(t("cCodeSpam"))}</p></div>
+  <div class="faclead codelead"><p id="cc-lead"></p><p>${esc(t("cCodeHow"))}</p><p class="spamnote">${esc(t("spamNote1"))}</p></div>
   <form id="ccf" class="codebox" novalidate>
     <label class="lb" for="cc-code">${esc(t("cCodeL"))}</label>
     <div class="coderow"><input id="cc-code" class="box codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" spellcheck="false"><button class="btn solid" type="submit" id="cc-sub">${esc(t("cCodeBtn"))}</button><button type="button" class="linkbtn" id="cc-resend"></button></div>
@@ -2133,22 +2174,29 @@ function openEmailChange() {
   };
 }
 function openLeave() {
-  const v = modal(`<form class="mbox" novalidate><h2>${esc(t("leaveTitle"))}</h2><p class="small">${esc(t("leaveLead"))}</p>
-    <label class="agree"><input type="checkbox" id="lv-del"><span>${esc(t("leaveDelete"))}</span></label><p class="small sub">${esc(t("leaveKeep"))}</p>
+  const v = modal(`<form class="mbox auth-card" novalidate><h2>${esc(t("leaveTitle"))}</h2><p>${esc(t("leaveLead2"))}</p>
     <label class="lb small" for="lv-word"><b>${esc(t("leaveTypeL", t("leaveWord")))}</b></label><input id="lv-word" type="text" class="box" autocomplete="off" maxlength="20" spellcheck="false">
     <div class="row"><button class="btn danger" type="submit" id="lv-go" disabled>${esc(t("leaveConfirm"))}</button></div><div class="msg" id="lv-msg"></div></form>`);
   // 押し間違いで退会しないよう、決まった言葉を入力したときだけ押せるようにする
-  const word = v.querySelector("#lv-word"), go = v.querySelector("#lv-go"), okWord = () => word.value.normalize("NFKC").trim() === t("leaveWord");
-  word.oninput = () => (go.disabled = !okWord()); word.focus();
-  v.querySelector("form").onsubmit = async e => {
-    e.preventDefault(); if (!okWord()) return; const msg = v.querySelector("#lv-msg"); msg.textContent = t("leaving");
+  const form = v.querySelector("form"), word = v.querySelector("#lv-word"), go2 = v.querySelector("#lv-go"), okWord = () => word.value.normalize("NFKC").trim() === t("leaveWord");
+  word.oninput = () => (go2.disabled = !okWord()); word.focus();
+  form.onsubmit = async e => {
+    e.preventDefault(); if (!okWord() || S.busy) return; const msg = v.querySelector("#lv-msg");
+    S.busy = true; v.dataset.req = "1"; busyOn(form, t("leaving"));
     try {
-      await api("delete-account", { deletePosts: v.querySelector("#lv-del").checked });
+      // 退会すると、投稿（レビュー・大学の評価・過去問・資料・返信）もすべて削除する
+      await api("delete-account", { deletePosts: true });
       try { localStorage.removeItem("kohyo.uni"); } catch {}
+      // 先に完了の画面へ移ってから、ログアウトする（ログインのポップアップを出さない）
+      S.byeDone = true; v.dataset.req = ""; v.close(); go("bye");
       await sb.auth.signOut().catch(() => {});
-      v.querySelector("form").innerHTML = `<h2>${esc(t("leaveTitle"))}</h2><div class="notice"><b>${esc(t("leaveDone"))}</b></div><div class="row"><a class="btn" href="#home" data-close>${esc(t("backTop"))}</a></div>`;
-    } catch { msg.textContent = t("postFail"); msg.classList.add("ng"); }
+    } catch { busyOff(form); v.dataset.req = ""; msg.textContent = t("postFail"); msg.classList.add("ng"); }
+    finally { S.busy = false; }
   };
+}
+function renderBye(app) {
+  if (!S.byeDone) { go("home"); return; }
+  app.innerHTML = `<section class="title"><h1>${esc(t("leaveTitle"))}</h1></section><div class="notice"><b>${esc(t("leaveDone"))}</b></div><div class="row"><a class="btn" href="#home">${esc(t("backTop"))}</a></div>`;
 }
 
 /* ===================================================================
@@ -2740,6 +2788,8 @@ function autoCounters() {
 new MutationObserver(() => autoCounters()).observe(document.documentElement, { childList: true, subtree: true });
 async function boot() {
   startLineBreaks();
+  // パスワードの再設定で、新しいパスワードを決めないまま読み込み直したときは、ログアウトしておく
+  try { if (sessionStorage.getItem("kohyo.recovering")) { sessionStorage.removeItem("kohyo.recovering"); await sb.auth.signOut().catch(() => {}); } } catch {}
   initBar(); paintStatic(); renderAuth();
   if (!configured) { render(); return; }
   if (GOOGLE_CLIENT_ID && /(^|&)(id_token|error)=/.test(location.hash.slice(1))) await finishGoogleSelect();
