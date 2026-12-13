@@ -564,7 +564,7 @@ Object.assign(T.ja,{
  cCodeTitle:"メールアドレスの確認", cCodeSent:e=>`${e} に6桁の確認コードを送りました。メールに書かれたコードを入力してください（有効期限は15分です）。届かない場合は、迷惑メールのフォルダもご確認ください。`,
  cCodeL:"確認コード", cCodeBtn:"確認する", cResend:"コードを再送する", cResendIn:n=>`コードを再送する（${n}秒後）`, cChangeEmail:"メールアドレスを変える", cResent:"確認コードを再送しました", cCodeOk:"メールアドレスを確認しました",
  eCode:"6桁の数字を入力してください。", stPendingMail:"メール確認待ち", mailOk:"メール確認済み", mailNg:"メール未確認", mailNgNote:"メールアドレスが確認されるまで承認できません",
- claimErr:{ free_mail:"大学が発行したメールアドレスを入力してください（Gmail などのフリーメールは使えません）。", already_verified:"このページは、すでに本人確認が済んでいます。", claim_pending:"すでに審査中の申請があります。", email_used:"このメールアドレスは、すでに別の本人確認で使われています。", too_soon:"少し時間をおいてから、もう一度お試しください。", rate_limited:"確認コードの送信回数が上限に達しました。24時間ほどおいてからお試しください。", code_expired:"確認コードの有効期限が切れました。コードを再送してください。", too_many_tries:"入力の回数が上限に達しました。コードを再送してください。", mail_not_configured:"現在、確認コードのメールを送れません。しばらくしてからお試しください。", mail_failed:"確認コードのメールを送れませんでした。メールアドレスを確かめて、もう一度お試しください。", invalid_email:"大学のメールアドレスを正しく入力してください。", not_found:"申請が見つかりません。もう一度申請してください。" },
+ claimErr:{ free_mail:"大学が発行したメールアドレスを入力してください（Gmail などのフリーメールは使えません）。", already_verified:"このページは、すでに本人確認が済んでいます。", claim_pending:"すでに審査中の申請があります。", email_used:"このメールアドレスは、すでに別の本人確認で使われています。", too_soon:"少し時間をおいてから、もう一度お試しください。", rate_limited:"確認コードの送信回数が上限に達しました。24時間ほどおいてからお試しください。", code_expired:"確認コードの有効期限が切れました。「コードを再送する」を押してください。", too_many_tries:"入力の回数が上限に達しました。「コードを再送する」を押してください。", mail_not_configured:"現在、確認コードのメールを送れません。しばらくしてからお試しください。", mail_failed:"確認コードのメールを送れませんでした。メールアドレスを確かめて、もう一度お試しください。", invalid_email:"大学のメールアドレスを正しく入力してください。", not_found:"申請が見つかりません。もう一度申請してください。" },
  codeWrong:n=>`確認コードが違います（あと${n}回入力できます）。`
 });
 Object.assign(T.en,{
@@ -576,7 +576,7 @@ Object.assign(T.en,{
  cCodeTitle:"Confirm your email", cCodeSent:e=>`We sent a 6-digit code to ${e}. Enter the code from the email (it expires in 15 minutes). If you can't find it, check your spam folder.`,
  cCodeL:"Verification code", cCodeBtn:"Confirm", cResend:"Resend code", cResendIn:n=>`Resend code (in ${n}s)`, cChangeEmail:"Use a different email", cResent:"Code resent", cCodeOk:"Email confirmed",
  eCode:"Enter the 6-digit code.", stPendingMail:"Waiting for email confirmation", mailOk:"Email confirmed", mailNg:"Email not confirmed", mailNgNote:"Cannot approve until the email is confirmed",
- claimErr:{ free_mail:"Enter an email issued by your university (free email such as Gmail cannot be used).", already_verified:"This page is already verified.", claim_pending:"You already have a request under review.", email_used:"This email has already been used for another verification.", too_soon:"Please wait a moment and try again.", rate_limited:"Too many codes sent. Please try again in about 24 hours.", code_expired:"The code has expired. Please resend it.", too_many_tries:"Too many attempts. Please resend the code.", mail_not_configured:"We can't send verification emails right now. Please try again later.", mail_failed:"We couldn't send the email. Check the address and try again.", invalid_email:"Enter a valid university email address.", not_found:"Request not found. Please request again." },
+ claimErr:{ free_mail:"Enter an email issued by your university (free email such as Gmail cannot be used).", already_verified:"This page is already verified.", claim_pending:"You already have a request under review.", email_used:"This email has already been used for another verification.", too_soon:"Please wait a moment and try again.", rate_limited:"Too many codes sent. Please try again in about 24 hours.", code_expired:"The code has expired. Press “Resend code”.", too_many_tries:"Too many attempts. Press “Resend code”.", mail_not_configured:"We can't send verification emails right now. Please try again later.", mail_failed:"We couldn't send the email. Check the address and try again.", invalid_email:"Enter a valid university email address.", not_found:"Request not found. Please request again." },
  codeWrong:n=>`Incorrect code (${n} attempts left).`
 });
 Object.assign(T.ja,{
@@ -707,5 +707,29 @@ Object.assign(T.ja, { nameNeedL:"サイトの右上などに表示される名�
 Object.assign(T.en, { nameNeedL:"This name is shown at the top right and elsewhere. You can change it later on My page." });
 Object.assign(T.ja, { meLatest5b:"下は最新の5件です" });
 Object.assign(T.en, { meLatest5b:"The latest 5 are shown below" });
+Object.assign(T.ja, {
+  admAuthor:"投稿した人", admAuthorGone:"退会したユーザー（または記録なし）", admNoName:"（名前なし）", acDone:"対応済みにした", acReopened:"未対応に戻した",
+  selfMark:"本人",
+  replyLead:"返信は公開され、「本人」と表示されます。評価ガイドラインに沿って、事実の補足や授業の改善点などを書いてください。",
+  cfRevokeBody:"この先生のページに返信できなくなります。申請は「却下」になります。",
+});
+Object.assign(T.en, {
+  admAuthor:"Posted by", admAuthorGone:"Deleted account (or no record)", admNoName:"(no name)", acDone:"Marked as handled", acReopened:"Moved back to open",
+  selfMark:"The professor",
+  replyLead:"Your reply is public and shows a “The professor” label. Follow the Rating Guidelines: add facts or explain changes to the course.",
+  cfRevokeBody:"They can no longer reply on this page. The claim becomes “Rejected”.",
+});
+Object.assign(T.ja, { meSearchL:"追加した中から名前で探せます", meSearchPh:"名前を入力" });
+Object.assign(T.en, { meSearchL:"Search what you added by name", meSearchPh:"Type a name" });
+Object.assign(T.ja, {
+  cWaitSend:n=>`確認コードは120秒に1回まで送れます。あと${n}秒お待ちください。`,
+  eCodeWrong:"確認コードが違います。メールに書かれた6桁の数字を入力してください。",
+  eCodeExpired:"確認コードの有効期限が切れました。「コードを再送する」を押してください。",
+});
+Object.assign(T.en, {
+  cWaitSend:n=>`A code can be sent once every 120 seconds. Please wait ${n} more seconds.`,
+  eCodeWrong:"That code is not correct. Enter the 6 digits from the email.",
+  eCodeExpired:"The code has expired. Press “Resend code”.",
+});
 export const TERMS_VERSION="2026-10-20";
 export { T, LEGAL, PREFS, ENACTED };

@@ -434,7 +434,7 @@ function renderProf(app, pid) {
     <div>
       <div class="score"><span class="n ${cls(s.n ? s.q : null)}">${s.n ? s.q.toFixed(1) : "—"}</span><span class="of">/ 5</span></div>
       <div class="basis">${esc(t("basis", s.n))}</div>
-      <h1 class="pname">${esc(pName(p))}${p.verified ? ` <span class="mark ok" style="font-size:12px;vertical-align:middle">${esc(t("verified"))}</span>` : ""}</h1>
+      <h1 class="pname">${esc(pName(p))}</h1>
       ${alt ? `<div class="altname">${esc(alt)}</div>` : ""}
       <p class="pmeta">${p.dept ? `<a href="#dept.${esc(u.id)}~${encodeURIComponent(p.dept)}" title="${esc(t("deptListOf", dName(p.dept, p.uni)))}">${esc(dName(p.dept, p.uni))}</a>` : esc(t("deptUnset"))}　<a href="#school.${esc(u.id)}" title="${esc(t("schoolEvalOf", uName(u)))}">${esc(uName(u))}</a></p>
       ${s.n ? `<div class="figs"><div><b>${s.again != null ? s.again + "%" : "—"}</b><span>${esc(t("again"))}</span></div><div><b>${s.d.toFixed(1)}</b><span>${esc(t("diff5"))}</span></div></div>` : ""}
@@ -492,7 +492,7 @@ function drawRevs(p, rs) {
 
 /* ---------- 先生からの返信 ---------- */
 function replyHTML(r, x, canReply) {
-  if (x) return `<div class="reply"><div class="rh"><b>${esc(t("replyFrom"))}</b><span class="mark ok">${esc(t("verified"))}</span><span class="date">${fmtDate(x.at)}</span>${x.mine ? `<button class="del" data-rdel="${esc(r.id)}">${esc(t("delReply"))}</button>` : ""}</div>${trP("rp_" + r.id, x.text)}${trB("rp_" + r.id, x.text)}</div>`;
+  if (x) return `<div class="reply"><div class="rh"><b>${esc(t("replyFrom"))}</b><span class="mark ok">${esc(t("selfMark"))}</span><span class="date">${fmtDate(x.at)}</span>${x.mine ? `<button class="del" data-rdel="${esc(r.id)}">${esc(t("delReply"))}</button>` : ""}</div>${trP("rp_" + r.id, x.text)}${trB("rp_" + r.id, x.text)}</div>`;
   if (canReply) return `<div><button class="btn sm" data-reply="${esc(r.id)}" data-rprof="${esc(r.profId)}">${esc(t("reply"))}</button></div>`;
   return "";
 }
@@ -1136,14 +1136,14 @@ function renderExamForm(app, pid) {
    通報・確認ポップアップ
    =================================================================== */
 /* ポップアップの共通の仕組み
-   - 右上の×で閉じる（確認の質問だけは「はい・いいえ」で答える）。Escキーと外側のクリックでも閉じる
+   - どのポップアップも右上の×で閉じられる（確認の質問は×で「やめる」と同じ）。Escキーと外側のクリックでも閉じる
    - ブラウザの「戻る」を押したときは、後ろの画面を切り替えずに、まずポップアップを閉じる */
 const MODALS = []; let ignorePop = 0; const REOPEN = new Map();
 function modal(inner, klass) {
   const v = document.createElement("div"); v.className = klass || "modal"; v.setAttribute("role", "dialog"); v.setAttribute("aria-modal", "true");
   v.innerHTML = inner; document.body.appendChild(v);
   const box = v.querySelector(".mbox, .in");
-  if (box && !box.classList.contains("cf") && !v.querySelector(".mclose")) box.insertAdjacentHTML("afterbegin", `<button type="button" class="mclose" data-close aria-label="${esc(t("close"))}">×</button>`);
+  if (box && !v.querySelector(".mclose")) box.insertAdjacentHTML("afterbegin", `<button type="button" class="mclose" data-close aria-label="${esc(t("close"))}">×</button>`);
   // 「進む」で開き直したときは、その履歴をそのまま使う（新しく足さない）
   const mid = S.reopenMid || Math.random().toString(36).slice(2); v._mid = mid; MODALS.push(v);
   if (S.reopenMid) S.reopenMid = null; else { try { history.pushState({ ...(history.state || {}), modalId: mid }, ""); } catch {} }
@@ -1159,7 +1159,12 @@ function modal(inner, klass) {
   // 外側で押して外側で離したときだけ閉じる（入力欄の文字を選びながら外へ出たときに閉じないように）
   let downOut = false;
   v.addEventListener("mousedown", e => { downOut = e.target === v; });
-  v.addEventListener("click", e => { if (v.dataset.req) return; if ((e.target === v && downOut) || e.target.closest("[data-close]")) close(); downOut = false; });
+  v.addEventListener("click", e => {
+    // 必ず答えてもらうポップアップ（ユーザー名の登録）は、外側では閉じず、×だけで閉じる（閉じるとログアウト）
+    if (e.target.closest("[data-close]")) { if (v.dataset.req && v._onReqClose) v._onReqClose(); else if (!v.dataset.req) close(); }
+    else if (e.target === v && downOut && !v.dataset.req) close();
+    downOut = false;
+  });
   v.close = close;
   return v;
 }
@@ -1543,7 +1548,7 @@ function renderLogin(app, mode, inModal) {
           setMsg(authErr(error), 1);
           if (/not confirmed/i.test(error.message || "")) {
             msg.insertAdjacentHTML("beforeend", ` <button type="button" class="btn sm" id="lg-resend">${esc(t("enterCode"))}</button>`);
-            $("#lg-resend").onclick = async () => { const r = await sb.auth.resend({ type: "signup", email: em }); if (r.error && !/after|seconds|rate/i.test(r.error.message || "")) return setMsg(authErr(r.error), 1); S.pendingSignup = { email: em, at: Date.now() }; pendSet("signup", S.pendingSignup); renderSignupCode(app, em, done); };
+            $("#lg-resend").onclick = async () => { if (codeLeft() > 0) return codeWaitMsg(msg); const r = await sb.auth.resend({ type: "signup", email: em }); if (r.error && !/after|seconds|rate/i.test(r.error.message || "")) return setMsg(authErr(r.error), 1); codeMark(); S.pendingSignup = { email: em, at: Date.now() }; pendSet("signup", S.pendingSignup); renderSignupCode(app, em, done); };
           }
           return;
         }
@@ -1552,6 +1557,7 @@ function renderLogin(app, mode, inModal) {
         return;
       }
       const pw = $("#pw-new").value, pw2 = $("#pw-new2").value;
+      if (codeLeft() > 0) return codeWaitMsg(msg);
       busyOn(app.querySelector("#lg-form"), t("pwChecking"));
       const okPw = await checkNewPw(pw, pw2, em, setMsg);
       busyOff(app.querySelector("#lg-form"));
@@ -1562,6 +1568,7 @@ function renderLogin(app, mode, inModal) {
       const { data, error } = await sb.auth.signUp({ email: em, password: pw, options: { emailRedirectTo: location.origin + location.pathname, data: { display_name: uname } } });
       busyOff(app.querySelector("#lg-form"));
       if (error) return setMsg(authErr(error, 1), 1);
+      codeMark();
       // すでに登録済みのアドレスでは、登録済みかどうかを外に漏らさないよう、Supabase は空の結果を返す
       if (data && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) return setMsg(t("eRegistered"), 1);
       $("#pw-new").value = $("#pw-new2").value = "";
@@ -1572,13 +1579,14 @@ function renderLogin(app, mode, inModal) {
     } finally { S.busy = false; if (btn.isConnected) btn.disabled = false; }
   };
 }
-/* ユーザー名の登録（必須）。×や外側では閉じない */
+/* ユーザー名の登録（必須）。外側では閉じない。×で閉じたときは、名前がないまま使えないのでログアウトする */
 function askName() {
   if (!S.ME || S.ME.hasName || MODALS.some(m => m.dataset.req)) return;
   const v = modal(`<form class="mbox cf" novalidate><h2>${esc(t("nameNeedT"))}</h2><p class="small">${esc(t("nameNeedL"))}</p>
     <label class="lb small" for="nm-in"><b>${esc(t("unameL"))}</b></label><input id="nm-in" class="box" maxlength="30" autocomplete="nickname">
     <div class="row"><button class="btn solid" type="submit">${esc(t("nameSave"))}</button><span class="msg" id="nm-msg"></span></div></form>`);
   v.dataset.req = "1";
+  v._onReqClose = async () => { v.dataset.req = ""; v.close(); await sb.auth.signOut().catch(() => {}); };
   const inp = v.querySelector("#nm-in"); inp.focus();
   v.querySelector("form").onsubmit = async e => {
     e.preventDefault();
@@ -1603,6 +1611,23 @@ const brComma = s => esc(s).replace(/、(?=.)/g, "<br>").replace(/。(?=.)/g, "�
 const PEND = { signup: "kohyo.pendingSignup", recovery: "kohyo.pendingReset" };
 const pendGet = type => { try { const v = JSON.parse(sessionStorage.getItem(PEND[type]) || "null"); return v && Date.now() - v.at < 3600e3 ? v : null; } catch { return null; } };
 const pendSet = (type, v) => { try { v ? sessionStorage.setItem(PEND[type], JSON.stringify(v)) : sessionStorage.removeItem(PEND[type]); } catch {} };
+/* 確認コードの送信は、どの画面・どのメールアドレスでも、前の送信から120秒あける（ログインに戻って送り直しても、待ち時間は続く） */
+const CODE_GAP = 120e3;
+const codeLeft = () => { let at = 0; try { at = Number(localStorage.getItem("kohyo.codeAt") || 0); } catch {} return Math.max(0, Math.ceil((at + CODE_GAP - Date.now()) / 1000)); };
+const codeMark = () => { try { localStorage.setItem("kohyo.codeAt", String(Date.now())); } catch {} };
+// 待っているあいだは「あと○秒」を数えて出す。送れるようになったら消す
+function codeWaitMsg(msgEl) {
+  const my = (msgEl._wait = (msgEl._wait || 0) + 1);
+  const f = () => { if (!msgEl.isConnected || msgEl._wait !== my) return; const l = codeLeft(); if (l > 0) { msgEl.textContent = t("cWaitSend", l); msgEl.classList.add("ng"); setTimeout(f, 1000); } else { msgEl.textContent = ""; msgEl.classList.remove("ng"); } };
+  f();
+}
+// 確認コードの入力の間違い。Supabase は「違う」と「期限切れ」を同じ返事にするので、送ってからの時間で分ける（期限は1時間）
+const codeErr = (error, sentAt) => {
+  const m = String((error && error.message) || "").toLowerCase();
+  if (error && (error.status === 429 || m.includes("rate") || m.includes("too many"))) return t("tooMany");
+  if ((error && error.code === "otp_expired") || m.includes("expired") || m.includes("invalid") || m.includes("not found")) return sentAt && Date.now() - sentAt > 3600e3 ? t("eCodeExpired") : t("eCodeWrong");
+  return authErr(error);
+};
 /* 新規登録：メールで届いた6桁の確認コードを入力して、登録を完了する */
 function renderSignupCode(app, email, done) { renderEmailCode(app, "signup", email, done); }
 /* メールで届いた6桁の確認コードを入力する画面（新規登録・パスワードの再設定で共通） */
@@ -1613,24 +1638,29 @@ function renderEmailCode(app, type, email, onOk) {
   form.innerHTML = `<div class="codelead"><p>${brComma(t("codeSentTo"))}<b class="nobr" style="display:block"></b></p>${type === "signup" ? `<p>${brComma(t("suCodeHow"))}</p>` : ""}<p>${brComma(t("spamNote"))}</p></div>
     <label class="lb small" for="su-code"><b>${esc(t("cCodeL"))}</b></label>
     <div class="coderow"><input id="su-code" class="box codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" spellcheck="false"><button class="btn solid" type="submit" id="su-ok">${esc(t("cCodeBtn"))}</button></div>
-    <p class="small coderow2"><button type="button" class="linkbtn" id="su-resend"></button><button type="button" class="linkbtn" id="su-restart">${esc(t(type === "signup" ? "suRestart" : "rsRestart"))}</button></p>
+    <p class="small coderow2"><button type="button" class="linkbtn" id="su-resend"></button></p>
     <div class="msg" id="su-msg" aria-live="polite"></div>`;
+  // やめる・別のメールアドレスにするリンクは、ほかの画面の「ログインに戻る」と同じく一番下に置く
+  const card = form.closest(".auth-card");
+  if (card) { card.querySelectorAll(".codeback").forEach(x => x.remove()); card.insertAdjacentHTML("beforeend", `<p class="small switch codeback"><button type="button" class="linkbtn" id="su-restart">${esc(t(type === "signup" ? "suRestart" : "rsRestart"))}</button></p>`); }
   form.querySelector(".codelead b").textContent = email;
   const inp = form.querySelector("#su-code"), msg = form.querySelector("#su-msg"), rs = form.querySelector("#su-resend");
   const setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
   const pend = pendGet(type); let sentAt = (pend && pend.email === email && pend.at) || Date.now();
-  const tick = () => { if (!rs.isConnected) return; const left = Math.ceil((sentAt + 120e3 - Date.now()) / 1000); rs.disabled = left > 0; rs.textContent = left > 0 ? t("cResendIn", left) : t("cResend"); if (left > 0) setTimeout(tick, 1000); };
+  const tick = () => { if (!rs.isConnected) return; const left = codeLeft(); rs.disabled = left > 0; rs.textContent = left > 0 ? t("cResendIn", left) : t("cResend"); if (left > 0) setTimeout(tick, 1000); };
   tick();
   // 別のメールアドレスにするとき・やめるときだけ、最初の画面に戻る
-  form.querySelector("#su-restart").onclick = () => { pendSet(type, null); if (type === "signup") S.pendingSignup = null; renderLogin(app, type === "signup" ? "signup" : "login", !!app.closest(".authm")); };
+  (card || form).querySelector("#su-restart").onclick = () => { pendSet(type, null); if (type === "signup") S.pendingSignup = null; renderLogin(app, type === "signup" ? "signup" : "login", !!app.closest(".authm")); };
   rs.onclick = async () => {
+    if (codeLeft() > 0) return tick();
     rs.disabled = true; busyOn(form, t("sending"));
     const r = type === "signup" ? await sb.auth.resend({ type: "signup", email }) : await sb.auth.resetPasswordForEmail(email);
     busyOff(form);
-    if (r.error) setMsg(authErr(r.error), 1); else { sentAt = Date.now(); pendSet(type, { email, at: sentAt }); setMsg(t("cResent")); }
+    if (r.error) setMsg(authErr(r.error), 1); else { codeMark(); sentAt = Date.now(); pendSet(type, { email, at: sentAt }); setMsg(t("cResent")); }
     tick();
   };
-  inp.oninput = () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 6); if (inp.value.length === 6) form.requestSubmit(); };
+  // 6桁を入れても自動では確かめない（「確認する」を押したときに確かめる）
+  inp.oninput = () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 6); };
   inp.focus({ preventScroll: true });
   form.onsubmit = async e => {
     e.preventDefault(); if (S.busy) return;
@@ -1640,7 +1670,7 @@ function renderEmailCode(app, type, email, onOk) {
     const { error } = await sb.auth.verifyOtp({ email, token: inp.value, type });
     if (error && type === "recovery") setRecoveryPending(false);
     S.busy = false; busyOff(form);
-    if (error) { inp.select(); return setMsg(authErr(error), 1); }
+    if (error) { inp.select(); return setMsg(codeErr(error, sentAt), 1); }
     pendSet(type, null); if (type === "signup") S.pendingSignup = null;
     onOk();
   };
@@ -1663,10 +1693,12 @@ function renderReset(app, inModal) {
     e.preventDefault();
     const em = $("#rs-email").value.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return setMsg(t("eEmail"), 1);
+    if (codeLeft() > 0) return codeWaitMsg(msg);
     busyOn(form, t("sendingCode"));
     const { error } = await sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + location.pathname });
     busyOff(form);
     if (error && (error.status === 429 || /rate/i.test(error.message || ""))) return setMsg(t("tooMany"), 1);
+    codeMark();
     // 登録の有無は知らせない（他人のアドレスが登録済みか探れないように）。登録がなければコードは届かない
     pendSet("recovery", { email: em, at: Date.now() });
     renderEmailCode(app, "recovery", em, ok);
@@ -1677,8 +1709,15 @@ function renderReset(app, inModal) {
 function setRecoveryPending(on) { S.recoveryPending = on; try { on ? sessionStorage.setItem("kohyo.recovering", "1") : sessionStorage.removeItem("kohyo.recovering"); } catch {} }
 function renderRecoveryPw(app, inModal, pendEmail) {
   app.innerHTML = `<section class="auth-card"><h1 class="${inModal ? "authh" : ""}">${esc(t("newPwTitle"))}</h1>
-    <form id="np-form" novalidate><p>${esc(t("rsNewLead"))}</p>${pwField("pw-new", "new-password", t("pwNewL"))}${pwRuleList()}${pwField("pw-new2", "new-password", t("pw2L"))}
-    <button class="btn solid wide" type="submit" id="np-send">${esc(t("newPwSave"))}</button><div class="msg" id="np-msg" aria-live="polite"></div></form></section>`;
+    <form id="np-form" novalidate>${pwField("pw-new", "new-password", t("pwNewL"))}${pwRuleList()}${pwField("pw-new2", "new-password", t("pw2L"))}
+    <button class="btn solid wide" type="submit" id="np-send">${esc(t("newPwSave"))}</button><div class="msg" id="np-msg" aria-live="polite"></div></form>
+    <p class="small switch"><a href="#login" id="np-back">${esc(t("backLogin"))}</a></p></section>`;
+  // 「ログインに戻る」：新しいパスワードを決めずにやめる（コードで入った状態は消す）
+  app.querySelector("#np-back").onclick = async e => {
+    e.preventDefault(); if (S.busy) return;
+    await sb.auth.signOut().catch(() => {}); setRecoveryPending(false); pendSet("recovery", null);
+    S.loginPrefill = pendEmail ? { email: pendEmail } : null; renderLogin(app, "login", inModal);
+  };
   const form = app.querySelector("#np-form"), msg = app.querySelector("#np-msg"), setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
   const email = pendEmail || "";
   bindPwUi(app, () => email);
@@ -1708,7 +1747,9 @@ function renderNewPw(app) {
   if (S.AUTH !== "in") { app.innerHTML = `<section class="auth-card"><h1>${esc(t("newPwTitle"))}</h1><div class="notice"><b>${esc(t("newPwNeedLink"))}</b></div><a class="btn" href="#reset">${esc(t("resetTitle"))}</a></section>`; return; }
   app.innerHTML = `<section class="auth-card"><h1>${esc(t("newPwTitle"))}</h1>
     <form id="np-form" novalidate>${pwField("pw-new", "new-password", t("pwNewL"))}${pwRuleList()}${pwField("pw-new2", "new-password", t("pw2L"))}
-    <button class="btn solid wide" type="submit" id="np-send">${esc(t("newPwSave"))}</button><div class="msg" id="np-msg" aria-live="polite"></div></form></section>`;
+    <button class="btn solid wide" type="submit" id="np-send">${esc(t("newPwSave"))}</button><div class="msg" id="np-msg" aria-live="polite"></div></form>
+    <p class="small switch"><a href="#login" id="np-back">${esc(t("backLogin"))}</a></p></section>`;
+  $("#np-back").onclick = async e => { e.preventDefault(); await sb.auth.signOut().catch(() => {}); go("login"); };
   const msg = $("#np-msg"), setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
   const email = (S.SESSION && S.SESSION.user && S.SESSION.user.email) || "";
   bindPwUi(app, () => email);
@@ -1766,7 +1807,7 @@ function renderFaculty(app) {
     if (!p || !Array.isArray(rs)) { app.innerHTML = head + LOADING(); return; }
     const s = statsOf(rs), replies = need("replies:" + pid, () => L.replies(pid)) || {};
     app.innerHTML = `${crumb(["#home", t("top")], [null, t("facTitle")])}
-    <section class="title"><h1>${esc(t("dashTitle", pName(p)))} <span class="mark ok">${esc(t("verified"))}</span></h1></section>
+    <section class="title"><h1>${esc(t("dashTitle", pName(p)))}</h1></section>
     <div class="figs"><div><b>${s.n ? s.q.toFixed(1) : "—"}</b><span>${esc(t("ov"))}</span></div><div><b>${s.n}</b><span>${esc(t("count"))}</span></div><div><b>${s.n && s.again != null ? s.again + "%" : "—"}</b><span>${esc(t("again"))}</span></div><div><b>${s.n ? s.d.toFixed(1) : "—"}</b><span>${esc(t("diff"))}</span></div></div>
     <div class="row"><a class="btn" href="#p.${esc(pid)}">${esc(t("openPage"))}</a></div>
     <section><div class="tabs"><button aria-selected="true">${esc(t("recent"))}</button></div>
@@ -1822,6 +1863,7 @@ function renderFaculty(app) {
     if (!f.pid) return setMsg(t("eCProf"), 1);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) return setMsg(t("eCEmail"), 1);
     if (!f.agree) return setMsg(t("eCAgree"), 1);
+    if (codeLeft() > 0) return codeWaitMsg(msg);
     // 待たせないよう、送信の返事を待たずに確認コードの画面へ切り替える（失敗したら入力画面に戻して理由を出す）。
     // 入力した内容は残しておき、ブラウザの「戻る」で入力画面に戻れるように履歴を1つ足す
     S.busy = true; S.claimStep = true; S.claimLocal = { id: null, email: f.email.trim(), sending: true };
@@ -1829,7 +1871,7 @@ function renderFaculty(app) {
     window.scrollTo(0, 0); render();
     try {
       const res = await api("claim-start", { universityId: f.uni, professorId: f.pid, email: f.email.trim().slice(0, 120), title: f.title.trim().slice(0, 40), lang: S.LANG });
-      S.busy = false; S.codeSentAt = Date.now();
+      S.busy = false; S.codeSentAt = Date.now(); codeMark();
       if (S.claimStep) { S.claimLocal = { id: res.claimId, email: res.email || f.email.trim() }; render(); }
     } catch (er) {
       S.busy = false; const back = S.claimStep; S.claimStep = false; S.claimLocal = null; S.claimErr = claimErrText(er);
@@ -1838,34 +1880,35 @@ function renderFaculty(app) {
     }
   };
 }
-const claimErrText = e => { const c = e && e.code; return c === "code_wrong" ? t("codeWrong", e.left ?? 0) : (t("claimErr")[c] || errText(e)); };
+const claimErrText = e => { const c = e && e.code; return c === "code_wrong" ? t("eCodeWrong") : c === "code_expired" ? t("eCodeExpired") : c === "too_soon" ? t("cWaitSend", codeLeft() || 120) : (t("claimErr")[c] || errText(e)); };
 /* 本人確認：メールで届いた6桁のコードを入力する */
 function renderClaimCode(app, head, c) {
   app.innerHTML = `${head}<section class="facbox"><h2>${esc(t("cCodeTitle"))}</h2>
-  <div class="faclead codelead"><p id="cc-lead"></p><p>${esc(t("cCodeHow"))}</p><p>${esc(t("spamNote1"))}</p></div>
   <form id="ccf" class="codebox" novalidate>
-    <label class="lb" for="cc-code">${esc(t("cCodeL"))}</label>
-    <div class="coderow"><input id="cc-code" class="box codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" spellcheck="false"><button class="btn solid" type="submit" id="cc-sub">${esc(t("cCodeBtn"))}</button><button type="button" class="linkbtn" id="cc-resend"></button></div>
-    <span class="msg" id="cc-msg" aria-live="polite"></span>
+    <div class="codelead"><p id="cc-lead"></p><p>${brComma(t("cCodeHow"))}</p><p>${brComma(t("spamNote"))}</p></div>
+    <label class="lb small" for="cc-code"><b>${esc(t("cCodeL"))}</b></label>
+    <div class="coderow"><input id="cc-code" class="box codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" spellcheck="false"><button class="btn solid" type="submit" id="cc-sub">${esc(t("cCodeBtn"))}</button></div>
+    <p class="small coderow2"><button type="button" class="linkbtn" id="cc-resend"></button></p>
+    <div class="msg" id="cc-msg" aria-live="polite"></div>
   </form></section>`;
   // メールアドレスは途中で折り返さないよう、1つのまとまりとして入れる
   const lead = $("#cc-lead"), em = document.createElement("b"); em.className = "nobr"; em.textContent = c.email;
   em.style.display = "block"; lead.append(document.createTextNode(t(c.sending ? "codeSendingTo" : "codeSentTo")), em);
   const inp = $("#cc-code"), msg = $("#cc-msg"), rs = $("#cc-resend"), setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
-  inp.oninput = () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 6); if (inp.value.length === 6 && c.id) $("#ccf").requestSubmit(); };
+  inp.oninput = () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 6); };
   inp.focus({ preventScroll: true });
   // 再送は2分あけてから（短い間に何通も送られないように）
   const tick = () => {
     if (!rs.isConnected) return;
-    const left = c.sending ? 120 : Math.ceil(((S.codeSentAt || 0) + 120e3 - Date.now()) / 1000);
+    const left = c.sending ? 120 : codeLeft();
     rs.disabled = left > 0; rs.textContent = left > 0 ? t("cResendIn", left) : t("cResend");
     if (left > 0 && !c.sending) setTimeout(tick, 1000);
   };
   tick();
   rs.onclick = async () => {
-    if (!c.id) return;
+    if (!c.id || codeLeft() > 0) return tick();
     rs.disabled = true;
-    try { await api("claim-start", { resend: true, claimId: c.id, lang: S.LANG }); S.codeSentAt = Date.now(); toast(t("cResent")); setMsg(""); }
+    try { await api("claim-start", { resend: true, claimId: c.id, lang: S.LANG }); codeMark(); S.codeSentAt = Date.now(); setMsg(t("cResent")); }
     catch (er) { setMsg(claimErrText(er), 1); }
     tick();
   };
@@ -1893,9 +1936,9 @@ const KIND_OF = { reviews: "review", school_ratings: "school", exams: "exam", pr
 async function snapOf(kind, id) {
   const pn = async pid => { if (!pid) return ""; const { data } = await sb.from("professors").select("name,name_en").eq("id", pid).maybeSingle(); return data ? pName({ name: data.name || "", en: data.name_en || "" }) : ""; };
   try {
-    if (kind === "review") { const { data: r } = await sb.from("reviews").select("professor_id,course,body").eq("id", id).maybeSingle(); if (r) return { title: `${await pn(r.professor_id)}　${r.course}`, body: r.body || "" }; }
-    if (kind === "school") { const { data: r } = await sb.from("school_ratings").select("university_id,body").eq("id", id).maybeSingle(); if (r) return { title: uName(uniById(r.university_id)) || "", body: r.body || "" }; }
-    if (kind === "exam") { const { data: r } = await sb.from("exams").select("professor_id,course,memo").eq("id", id).maybeSingle(); if (r) return { title: `${await pn(r.professor_id)}　${r.course}`, body: r.memo || "" }; }
+    if (kind === "review") { const { data: r } = await sb.from("reviews").select("professor_id,course,body,user_id").eq("id", id).maybeSingle(); if (r) return { title: `${await pn(r.professor_id)}　${r.course}`, body: r.body || "", author: r.user_id }; }
+    if (kind === "school") { const { data: r } = await sb.from("school_ratings").select("university_id,body,user_id").eq("id", id).maybeSingle(); if (r) return { title: uName(uniById(r.university_id)) || "", body: r.body || "", author: r.user_id }; }
+    if (kind === "exam") { const { data: r } = await sb.from("exams").select("professor_id,course,memo,user_id").eq("id", id).maybeSingle(); if (r) return { title: `${await pn(r.professor_id)}　${r.course}`, body: r.memo || "", author: r.user_id }; }
     if (kind === "prof") { const { data: r } = await sb.from("professors").select("name,name_en,university_id,dept").eq("id", id).maybeSingle(); if (r) return { title: `${pName({ name: r.name || "", en: r.name_en || "" })}（${uName(uniById(r.university_id))} ${r.dept || ""}）`, body: "" }; }
   } catch {}
   return { title: "", body: "" };
@@ -1906,7 +1949,7 @@ async function logAdmin(kind, id, action, snap, extra) {
   const { data: reps } = await sb.from("reports").select("reason,reasons,note").eq("kind", kind).eq("target_id", id);
   const list = reps || [];
   const reasons = [extra, ...list.map(r => (r.reasons || [r.reason]).map(k => R[k] || k).join("・") + (r.note ? `：${r.note}` : ""))].filter(Boolean).join(" / ").slice(0, 1000);
-  await sb.from("admin_log").insert({ kind, target_id: id, action, title: String(snap.title || "").slice(0, 300), body: String(snap.body || "").slice(0, 2000), n_reports: list.length, reasons: reasons || null });
+  await sb.from("admin_log").insert({ kind, target_id: id, action, title: String(snap.title || "").slice(0, 300), body: String(snap.body || "").slice(0, 2000), n_reports: list.length, reasons: reasons || null, author_id: snap.author || null });
 }
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-ahide]"); if (!b || !S.ISADMIN) return;
@@ -2020,9 +2063,9 @@ function renderMe(app) {
   // 追加した先生・大学：20件までは「もっと見る」で全部、20件を超えたら最新5件と名前の検索だけにする
   const addedRow = { professors: p => `<li><a href="#p.${esc(p.id)}">${esc(S.LANG === "en" ? p.name_en || p.name : p.name || p.name_en)}</a><span class="sub small">${esc(uniById(p.university_id) ? uName(uniById(p.university_id)) : "")}</span><button class="del" data-odel="prof|${esc(p.id)}">${esc(t("del"))}</button></li>`,
     universities: u => `<li><a href="#u.${esc(u.id)}">${esc(S.LANG === "en" ? u.name_en || u.name : u.name)}</a><button class="del" data-odel="uni|${esc(u.id)}">${esc(t("del"))}</button></li>` };
-  // 追加した先生・大学：5件までは全部。6件以上は最新の5件と、名前で探す欄（先生も大学も同じ形）
-  const addedList = (tb, items, total) => total <= ML ? mlist(items.map(addedRow[tb]))
-    : `<div class="mesearch"><label class="lb small" for="ms-${tb}"><b>${esc(t("meSearchL"))}</b></label><input id="ms-${tb}" class="box" type="search" data-msearch="${tb}" maxlength="60" autocomplete="off"><span class="sub small" data-mnote="${tb}">${esc(t("meLatest5b"))}</span></div><ul class="melist" data-mlist="${tb}">${items.slice(0, ML).map(addedRow[tb]).join("")}</ul>`;
+  // 追加した先生・大学：20件までは「もっと見る」で全部。20件を超えたときだけ、最新5件と名前の検索（管理画面の検索と同じ形）
+  const addedList = (tb, items, total) => total <= 20 ? mlist(items.map(addedRow[tb]), tb, total)
+    : `<div class="mesearch"><p class="small">${esc(t("meSearchL"))}</p><input id="ms-${tb}" class="line" type="search" data-msearch="${tb}" maxlength="60" autocomplete="off" aria-label="${esc(t("meSearchL"))}" placeholder="${esc(t("meSearchPh"))}" style="font-size:16px;border-bottom-width:1px"><p class="sub small" data-mnote="${tb}">${esc(t("meLatest5b"))}</p></div><ul class="melist" data-mlist="${tb}">${items.slice(0, ML).map(addedRow[tb]).join("")}</ul>`;
   const pn = id => { const x = d.names[id]; return x ? pName(x) : "—"; };
   const KN = { review: t("kindReview"), school: t("kindSchool"), exam: t("kindExam"), reply: t("replyFrom") };
   const stMark = done => `<span class="mark ${done ? "ok" : "warn"}">${esc(done ? t("stDone") : t("stOpen"))}</span>`;
@@ -2042,7 +2085,7 @@ function renderMe(app) {
   <section class="title"><h1>${esc(t("me"))}</h1></section>
   <section class="mesec"><h2>${esc(t("meProfile"))}</h2>
   <dl class="dl medl">
-    <dt>${esc(t("meName"))}</dt><dd><div class="meedit" id="me-namebox"><span id="me-name"></span>${Array.isArray(vps) && vps.length ? ` <span class="mark ok">${esc(t("verified"))}</span>` : ""}<button type="button" class="linkbtn" id="me-name-edit">${esc(t("meNameEdit"))}</button></div></dd>
+    <dt>${esc(t("meName"))}</dt><dd><div class="meedit" id="me-namebox"><span id="me-name"></span><button type="button" class="linkbtn" id="me-name-edit">${esc(t("meNameEdit"))}</button></div></dd>
     <dt>${esc(t("meEmail"))}</dt><dd><div class="meedit"><span id="me-email"></span>${google ? "" : `<button type="button" class="linkbtn" id="me-email-edit">${esc(t("meEmailChange"))}</button>`}</div>${me.newEmail ? `<p class="small sub" id="me-newemail"></p>` : ""}</dd>
     <dt>${esc(t("meLoginBy"))}</dt><dd>${esc(prov)}</dd>
     ${google ? "" : `<dt>${esc(t("pwL"))}</dt><dd><div class="meedit"><span>••••••••••</span><button type="button" class="linkbtn" id="me-pw-edit">${esc(t("mePwChange"))}</button></div></dd>`}
@@ -2228,9 +2271,12 @@ async function loadAdmin() {
   const ids = k => [...new Set(rep.data.filter(r => r.kind === k).map(r => r.target_id))];
   const get = async (tb, cols, list) => (list.length ? (await sb.from(tb).select(cols).in("id", list)).data || [] : []);
   const [tr, ts, te] = await Promise.all([
-    get("reviews", "id,professor_id,course,body,status", ids("review")), get("school_ratings", "id,university_id,body,status", ids("school")),
-    get("exams", "id,professor_id,course,memo,status", ids("exam")),
+    get("reviews", "id,professor_id,course,body,status,user_id", ids("review")), get("school_ratings", "id,university_id,body,status,user_id", ids("school")),
+    get("exams", "id,professor_id,course,memo,status,user_id", ids("exam")),
   ]);
+  // 通報された投稿を書いた人（名前とメールアドレス。管理者だけが見られる）
+  const uids = [...new Set([...tr, ...ts, ...te].map(r => r.user_id).concat(lg.data.map(l => l.author_id)).filter(Boolean))], users = {};
+  if (uids.length) { const { data: us } = await sb.rpc("admin_user_info", { ids: uids }); (us || []).forEach(u => (users[u.id] = u)); }
   const pids = [...new Set([...tr, ...te, ...cl.data, ...rem.data, ...hr.data, ...he.data].map(r => r.professor_id).filter(Boolean))];
   const names = {};
   if (pids.length) ((await sb.from("professors").select("id,name,name_en").in("id", pids)).data || []).forEach(p => (names[p.id] = { name: p.name || "", en: p.name_en || "" }));
@@ -2239,16 +2285,16 @@ async function loadAdmin() {
   if (eids.length) ((await sb.from("post_edits").select("target_id,before,created_at").in("target_id", eids).order("created_at", { ascending: false })).data || []).forEach(e => (edits[e.target_id] || (edits[e.target_id] = [])).push(e));
   const nm = pid => (names[pid] ? pName(names[pid]) : "");
   const targets = {};
-  tr.forEach(r => (targets["review|" + r.id] = { text: r.body, title: `${nm(r.professor_id)}　${r.course}`, href: "#p." + r.professor_id, hidden: r.status === "hidden", table: "reviews" }));
-  ts.forEach(r => (targets["school|" + r.id] = { text: r.body || "", title: uName(uniById(r.university_id)), href: "#school." + r.university_id, hidden: r.status === "hidden", table: "school_ratings" }));
-  te.forEach(r => (targets["exam|" + r.id] = { text: r.memo || "", title: `${nm(r.professor_id)}　${r.course}`, href: "#p." + r.professor_id, hidden: r.status === "hidden", table: "exams" }));
+  tr.forEach(r => (targets["review|" + r.id] = { text: r.body, title: `${nm(r.professor_id)}　${r.course}`, href: "#p." + r.professor_id, hidden: r.status === "hidden", table: "reviews", author: r.user_id }));
+  ts.forEach(r => (targets["school|" + r.id] = { text: r.body || "", title: uName(uniById(r.university_id)), href: "#school." + r.university_id, hidden: r.status === "hidden", table: "school_ratings", author: r.user_id }));
+  te.forEach(r => (targets["exam|" + r.id] = { text: r.memo || "", title: `${nm(r.professor_id)}　${r.course}`, href: "#p." + r.professor_id, hidden: r.status === "hidden", table: "exams", author: r.user_id }));
   const hidden = [
     ...hp.data.map(p => ({ id: p.id, kind: "prof", table: "professors", title: `${pName({ name: p.name || "", en: p.name_en || "" })}（${uName(uniById(p.university_id))} ${p.dept || ""}）`, text: "", href: "#p." + p.id })),
     ...hr.data.map(r => ({ id: r.id, kind: "review", table: "reviews", title: `${nm(r.professor_id)}　${r.course}`, text: r.body || "", href: "#p." + r.professor_id })),
     ...hs.data.map(r => ({ id: r.id, kind: "school", table: "school_ratings", title: uName(uniById(r.university_id)), text: r.body || "", href: "#school." + r.university_id })),
     ...he.data.map(r => ({ id: r.id, kind: "exam", table: "exams", title: `${nm(r.professor_id)}　${r.course}`, text: r.memo || "", href: "#p." + r.professor_id })),
   ];
-  return { reports: rep.data, removals: rem.data, claims: cl.data, targets, log: lg.data, hidden, pst, names, edits };
+  return { reports: rep.data, removals: rem.data, claims: cl.data, targets, log: lg.data, hidden, pst, names, edits, users };
 }
 /* 管理画面の部品：どの欄も同じ形のカードで表示する */
 const fmtDT = s => { if (!s) return ""; const d = new Date(s); return isNaN(d) ? "" : `${fmtDate(s)} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
@@ -2280,13 +2326,15 @@ function renderAdmin(app) {
   if (isErr(d)) { app.innerHTML = LOADFAIL(); return; }
   const R = t("reasons"), K = { review: t("kindReview"), school: t("kindSchool"), exam: t("kindExam"), reply: t("replyFrom"), prof: t("adminProfPage") };
   const RO = t("roles"), SC = t("scopes"), ST = { pending: t("stPending"), approved: t("stApproved"), rejected: t("stRejected") };
-  const AC = { hidden: t("acHidden"), deleted: t("acDeleted"), kept: t("acKept"), restored: t("acRestored") };
+  const AC = { hidden: t("acHidden"), deleted: t("acDeleted"), kept: t("acKept"), restored: t("acRestored"), done: t("acDone"), reopened: t("acReopened") };
+  const who = uid => { const u = uid && d.users[uid]; return u ? `${esc(u.name || t("admNoName"))}　<span class="sel sub">${esc(u.email || "")}</span>` : esc(t("admAuthorGone")); };
   S.admTab = S.admTab || {}; S.admF = S.admF || {};
   const tabOf = k => (S.admTab[k] || "open");
   const tabs = (k, title, items) => `<h2 class="admh">${esc(title)}</h2><div class="tabs admtabs" role="tablist">${items.map(([v, l, n]) => `<button role="tab" data-admtab="${k}|${v}" aria-selected="${tabOf(k) === v}">${esc(l)} ${n}</button>`).join("")}</div>`;
   const none = k => `<div class="notice adc-none">${esc(t(k))}</div>`;
   const logOf = (kind, id) => d.log.filter(l => l.target_id === id && (!kind || l.kind === kind));
-  const history = list => list.length ? list.slice().reverse().map(l => `${esc(AC[l.action] || l.action)}（${fmtDT(l.created_at)}）`).join("　→　") : "";
+  // 管理者の操作の経歴（古い順に「→」でつなぐ）。通報も削除依頼も同じ形
+  const history = list => list.length ? list.slice().sort((a, b) => (a.created_at < b.created_at ? -1 : 1)).map(l => `${esc(AC[l.action] || l.action)}（${fmtDT(l.created_at)}）`).join("　→　") : "";
 
   // ---- 本人確認（確認コードの入力まで終わった申請だけ） ----
   const clOpen = d.claims.filter(c => c.status === "pending"), clDone = d.claims.filter(c => c.status !== "pending");
@@ -2314,10 +2362,10 @@ function renderAdmin(app) {
   const rpOpen = all.filter(g => g.open), rpDone = all.filter(g => !g.open);
   const rpList = admFilter("reports", tabOf("reports") === "done" ? rpDone : rpOpen, g => g.last, g => g.kind);
   const reportsHTML = rpList.length ? rpList.map(g => {
-    const tg = d.targets[g.kind + "|" + g.id], lg = logOf(g.kind, g.id), snap = lg[0];
-    const acted = g.open && lg.some(l => l.created_at > g.first);
+    const tg = d.targets[g.kind + "|" + g.id], lg = logOf(g.kind, g.id), snap = lg.find(l => l.title) || lg[0];
+    const author = tg ? tg.author : (lg.find(l => l.author_id) || {}).author_id;
     const state = !tg ? t("stGone") : tg.hidden ? t("stHiddenNow") : t("stShownNow");
-    const rows = [[t("admState"), `<span class="mk2 ${!tg || tg.hidden ? "warn" : "ok"}">${esc(state)}</span>`],
+    const rows = [[t("admState"), `<span class="mk2 ${!tg || tg.hidden ? "warn" : "ok"}">${esc(state)}</span>`], [t("admAuthor"), who(author)],
       ...g.list.slice().sort((a, b) => (a.created_at < b.created_at ? -1 : 1)).map(r => [fmtDT(r.created_at), esc((r.reasons || [r.reason]).map(k => R[k] || k).join("・")) + (r.note ? `<br>${esc(str(r.note, 200))}` : "")]),
       ...(lg.length ? [[t("admHistory"), history(lg)]] : []),
       ...(d.edits[g.id] || []).map(e => [t("admBefore", fmtDT(e.created_at)), esc([e.before.course, e.before.body || e.before.memo || ""].filter(Boolean).join("　"))])];
@@ -2325,9 +2373,8 @@ function renderAdmin(app) {
       st: g.open ? t("admOpen") : t("admDone"), stCls: g.open ? "warn" : "ok", kind: K[g.kind] || g.kind,
       title: tg ? tg.title : snap ? snap.title : t("targetGone"), href: tg ? tg.href : "",
       meta: `${esc(t("nReports", g.n))}　${esc(t("admRecv"))} ${fmtDT(g.last)}${g.doneAt && !g.open ? `　${esc(t("admDoneAt"))} ${fmtDT(g.doneAt)}` : ""}`,
-      body: tg ? tg.text : snap ? snap.body : "", rows,
-      warn: acted ? t("admForgot") : "",
-      acts: `${tg ? (tg.hidden ? adminHide(tg.table, g.id, null, true) : adminHide(tg.table, g.id)) : ""}${tg && TBL[g.kind] ? adminDel(g.kind, g.id) : ""}<button class="btn sm ${g.open ? "solid" : ""}" data-gst="${esc(g.kind)}|${esc(g.id)}|${g.open ? "done" : "open"}">${esc(g.open ? t("markDone") : t("markOpen"))}</button>`,
+      rows,
+      acts: `${tg ? (tg.hidden ? adminHide(tg.table, g.id, null, true) : adminHide(tg.table, g.id)) : ""}${tg && TBL[g.kind] ? adminDel(g.kind, g.id) : ""}<button class="btn sm ${g.open ? "solid" : ""}" data-gst="${esc(g.kind)}|${esc(g.id)}|${g.open ? "done" : "open"}|${esc(tg ? tg.title : snap ? snap.title : "")}">${esc(g.open ? t("markDone") : t("markOpen"))}</button>`,
     });
   }).join("") : none(tabOf("reports") === "done" ? "admNoneDone" : "noReports");
 
@@ -2335,8 +2382,8 @@ function renderAdmin(app) {
   const rmOpen = d.removals.filter(r => r.status !== "done"), rmDone = d.removals.filter(r => r.status === "done");
   const rmList = admFilter("removals", tabOf("removals") === "done" ? rmDone : rmOpen, r => r.created_at, r => (r.scopes || [r.scope])[0]);
   const removalsHTML = rmList.length ? rmList.map(r => {
-    const ps = r.professor_id ? d.pst[r.professor_id] : null, lg = r.professor_id ? logOf("prof", r.professor_id) : [];
-    const acted = r.status !== "done" && lg.some(l => l.created_at > r.created_at);
+    const ps = r.professor_id ? d.pst[r.professor_id] : null;
+    const lg = [...(r.professor_id ? logOf("prof", r.professor_id).filter(l => l.created_at >= r.created_at) : []), ...logOf("removal", r.id)];
     return admCard({
       st: r.status === "done" ? t("admDone") : t("admOpen"), stCls: r.status === "done" ? "ok" : "warn", kind: (r.scopes || [r.scope]).map(k => SC[k] || k).join("・"),
       title: str(r.target, 200), href: r.professor_id ? "#p." + esc(r.professor_id) : "",
@@ -2345,7 +2392,6 @@ function renderAdmin(app) {
       rows: [[t("rName"), `${esc(str(r.name, 60))}（${esc(RO[r.role] || "")}）`], [t("rUni"), esc(str(r.university, 80))], ...(r.scope_note ? [[SC.other, esc(str(r.scope_note, 300))]] : []),
         [t("rEmail"), `<span class="sel">${esc(str(r.email, 120))}</span>`], ...(ps ? [[t("admState"), `<span class="mk2 ${ps === "hidden" ? "warn" : "ok"}">${esc(ps === "hidden" ? t("stHiddenNow") : t("stShownNow"))}</span>`]] : []),
         ...(lg.length ? [[t("admHistory"), history(lg)]] : [])],
-      warn: acted ? t("admForgot") : "",
       acts: `${ps ? (ps === "hidden" ? adminHide("professors", r.professor_id, null, true) : adminHide("professors", r.professor_id, t("adminHidePage"))) : ""}<button class="btn sm ${r.status === "done" ? "" : "solid"}" data-rst="${esc(r.id)}|${r.status === "done" ? "open" : "done"}">${esc(r.status === "done" ? t("markOpen") : t("markDone"))}</button>`,
     });
   }).join("") : none(tabOf("removals") === "done" ? "admNoneDone" : "noRemovals");
@@ -2394,9 +2440,10 @@ function renderAdmin(app) {
   app.querySelectorAll("[data-admtab]").forEach(b => (b.onclick = () => { const [k, v] = b.dataset.admtab.split("|"); S.admTab[k] = v; render(); }));
   app.querySelectorAll("[data-admf]").forEach(sl => (sl.onchange = () => { const [k, n] = sl.dataset.admf.split("|"); S.admF[k][n] = sl.value; render(); }));
   app.querySelectorAll("[data-gst]").forEach(b => (b.onclick = async () => {
-    const [kind, id, st] = b.dataset.gst.split("|");
+    const [kind, id, st, ...tt] = b.dataset.gst.split("|");
     const { error } = await sb.from("reports").update({ status: st, done_at: st === "done" ? new Date().toISOString() : null }).eq("kind", kind).eq("target_id", id);
     if (error) return toast(t("reportFail"));
+    await sb.from("admin_log").insert({ kind, target_id: id, action: st === "done" ? "done" : "reopened", title: tt.join("|").slice(0, 300) });
     invalidate("admin", "myrep"); toast(st === "done" ? t("movedDone") : t("movedOpen")); render();
   }));
   app.querySelectorAll("[data-hide]").forEach(b => (b.onclick = async () => {
@@ -2421,9 +2468,10 @@ function renderAdmin(app) {
   }));
 
   app.querySelectorAll("[data-rst]").forEach(b => (b.onclick = async () => {
-    const [id, st] = b.dataset.rst.split("|");
+    const [id, st] = b.dataset.rst.split("|"), rq = d.removals.find(x => x.id === id);
     const { error } = await sb.from("removal_requests").update({ status: st, done_at: st === "done" ? new Date().toISOString() : null }).eq("id", id);
     if (error) return toast(t("reportFail"));
+    await sb.from("admin_log").insert({ kind: "removal", target_id: id, action: st === "done" ? "done" : "reopened", title: String(rq ? rq.target || "" : "").slice(0, 300) });
     invalidate("admin"); render();
   }));
   setupImport(); setupProfImport(); setupUniEnImport(); setupAdminSearch();

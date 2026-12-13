@@ -699,7 +699,7 @@ p.note{width:fit-content;min-width:min(240px,100%);max-width:min(420px,100%);min
 /* 新規登録：パスワードの条件は横に並べて、ポップアップを短くする */
 .authm .pwrules{flex-direction:row;flex-wrap:wrap;gap:0 14px;font-size:14px}
 /* 日本語の文章：言葉の区切りで改行しつつ、行の右端は枠にそろえる（どのブラウザでも同じ） */
-html:lang(ja) p, html:lang(ja) li, html:lang(ja) .notice, html:lang(ja) .faclead{text-align:justify;text-justify:inter-character}
+/* 両端そろえは、行によって文字の間隔が広がって大きさが違って見えるので使わない */
 .coderow2{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0}
 /* 送信・確認のあいだの「確認しています…」 */
 .auth-card{position:relative}
@@ -716,5 +716,18 @@ html:lang(ja) p, html:lang(ja) li, html:lang(ja) .notice, html:lang(ja) .faclead
 .gbusy p{margin:0}
 :root[data-theme="dark"] .gbusy{background:rgba(10,10,10,.88);color:#fff}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .gbusy{background:rgba(10,10,10,.88);color:#fff}}
-.mesearch{display:grid;grid-template-columns:minmax(0,360px);gap:6px;margin:14px 0 6px}
-.mesearch input.box{width:100%;max-width:360px;border:1px solid var(--ink);padding:8px 10px}
+.mesearch{display:block;margin:12px 0 4px}
+.mesearch p{margin:0 0 4px}
+.mesearch input.line{width:100%;border:0;border-bottom:1px solid var(--ink);border-radius:0;padding:8px 2px;background:transparent;color:var(--ink)}
+.mesearch input.line:focus{outline:none;border-bottom-width:2px}
+.mesearch [data-mnote]{margin:6px 0 0}
+
+/* 入力ページの項目名は、入力欄の高さの真ん中にそろえる（長い文章を書く欄だけは上にそろえる） */
+.q{align-items:center}
+.q:has(textarea),.q:has(.letter),.q:has(.drop){align-items:start}
+
+/* ログイン・登録のポップアップ：「ログインに戻る」はどの画面でもポップアップの一番下に置く */
+.authmodal .mbox.authm{display:flex;flex-direction:column}
+.authm .authin{flex:1 0 auto;display:flex;flex-direction:column}
+.authm .authin > .auth-card{flex:1 0 auto}
+.authm .auth-card > .switch{margin-top:auto;padding-top:10px}

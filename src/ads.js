@@ -38,7 +38,7 @@ export async function checkAdblock(lang) {
   const v = document.createElement("div");
   v.className = "modal abwall";
   v.setAttribute("role", "dialog"); v.setAttribute("aria-modal", "true");
-  v.innerHTML = `<div class="mbox"><h2></h2><p></p><ol class="small"><li></li><li></li></ol><div class="row"><button type="button" class="btn solid" data-reload></button>${hard ? "" : `<button type="button" class="btn" data-close></button>`}</div></div>`;
+  v.innerHTML = `<div class="mbox">${hard ? "" : `<button type="button" class="mclose" data-x aria-label="×">×</button>`}<h2></h2><p></p><ol class="small"><li></li><li></li></ol><div class="row"><button type="button" class="btn solid" data-reload></button>${hard ? "" : `<button type="button" class="btn" data-close></button>`}</div></div>`;
   v.querySelector("h2").textContent = tt("abTitle");
   v.querySelector("p").textContent = tt("abBody");
   const li = v.querySelectorAll("li"); li[0].textContent = tt("abStep1"); li[1].textContent = tt("abStep2");
@@ -46,6 +46,7 @@ export async function checkAdblock(lang) {
   v.querySelector("[data-reload]").onclick = () => location.reload();
   const c = v.querySelector("[data-close]");
   if (c) { c.textContent = tt("abLater"); c.onclick = () => v.remove(); }
+  const x = v.querySelector("[data-x]"); if (x) x.onclick = () => v.remove();
   document.body.appendChild(v);
   if (hard) document.body.classList.add("ab-locked");
 }

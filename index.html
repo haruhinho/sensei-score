@@ -25,7 +25,8 @@
   <div class="fld" id="fld-school" hidden><label for="b-school" id="lab-school"></label><input id="b-school" type="text" autocomplete="off"><ul class="dd" id="dd-school" hidden></ul></div>
 </div></header>
 <div class="wrap">
-  <main id="app"></main>
+  <main id="app"><div class="loading" role="status" aria-live="polite"><div class="lbar" aria-hidden="true"><i></i></div><span id="boot-msg">読み込んでいます…</span></div></main>
+  <script>try{if(localStorage.getItem("kohyo.lang")==="en")document.getElementById("boot-msg").textContent="Loading…"}catch(e){}</script>
 </div>
 <footer id="foot"><div class="fbar" aria-hidden="true"><i></i><i></i><i></i></div><div class="fin">
   <div class="fgrid">
