@@ -731,5 +731,7 @@ Object.assign(T.en, {
   eCodeWrong:"That code is not correct. Enter the 6 digits from the email.",
   eCodeExpired:"The code has expired. Press “Resend code”.",
 });
+Object.assign(T.ja, { oc_open:"確認中", oc_hidden:"非表示になりました", oc_deleted:"削除されました", oc_kept:"確認しました（変更なし）", oc_handled:"対応しました", meReqWhy:"選んだ理由：", meReqWhat:"依頼した内容：" });
+Object.assign(T.en, { oc_open:"Under review", oc_hidden:"Hidden", oc_deleted:"Removed", oc_kept:"Reviewed (no change)", oc_handled:"Handled", meReqWhy:"Your reasons: ", meReqWhat:"Requested: " });
 export const TERMS_VERSION="2026-10-20";
 export { T, LEGAL, PREFS, ENACTED };

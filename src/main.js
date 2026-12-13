@@ -2019,7 +2019,7 @@ async function loadMe() {
   const [rv, sc, ex, pf, un, rp, rr] = await Promise.all([
     q("reviews", "id,professor_id,course,quality,status,created_at"), q("school_ratings", "id,university_id,status,created_at,rep,loc,car,fac,net,food,club,life,safe,happy"),
     q("exams", "id,professor_id,course,year,status,created_at"), mePage("professors", 0), mePage("universities", 0),
-    q("reports", "id,kind,target_id,reason,reasons,status,created_at"), q("removal_requests", "id,name,target,scope,scopes,status,created_at,professor_id"),
+    q("reports", "id,kind,target_id,reason,reasons,note,status,created_at"), q("removal_requests", "id,name,target,scope,scopes,scope_note,status,created_at,professor_id"),
   ]);
   for (const x of [rv, sc, ex, pf, un, rp, rr]) if (x.error) throw x.error;
   // 通報した投稿の見出し（公開中のものだけ読める。非表示・削除済みは「見られない投稿」と出す）
@@ -2029,7 +2029,11 @@ async function loadMe() {
     repIds("exam").length ? sb.from("exams_public").select("id,professor_id,course").in("id", repIds("exam")) : { data: [] },
     repIds("school").length ? sb.from("school_ratings_public").select("id,university_id").in("id", repIds("school")) : { data: [] },
   ]);
+  // 通報・削除依頼の結果（非表示・削除・変更なし・確認中）。非表示や削除で見られなくなった投稿も、先生と授業名はここから出す
+  const oc = {};
+  { const { data } = await sb.rpc("my_request_outcomes"); (data || []).forEach(o => (oc[o.kind + "|" + o.id] = o)); }
   const repT = {};
+  rp.data.forEach(r => { const o = oc["report|" + r.id]; if (o && (o.professor_id || o.university_id)) repT[r.kind + "|" + r.target_id] = o.university_id ? { uni: o.university_id } : { pid: o.professor_id, course: o.course }; });
   (rtR.data || []).forEach(r => (repT["review|" + r.id] = { pid: r.professor_id, course: r.course }));
   (rtE.data || []).forEach(r => (repT["exam|" + r.id] = { pid: r.professor_id, course: r.course }));
   (rtS.data || []).forEach(r => (repT["school|" + r.id] = { uni: r.university_id }));
@@ -2037,7 +2041,7 @@ async function loadMe() {
   const names = {};
   const chunks = []; for (let i = 0; i < pids.length; i += 200) chunks.push(pids.slice(i, i + 200));
   (await Promise.all(chunks.map(c => sb.from("professors").select("id,name,name_en").in("id", c)))).forEach(({ data }) => (data || []).forEach(p => (names[p.id] = { name: p.name || "", en: p.name_en || "" })));
-  return { rv: rv.data, sc: sc.data, ex: ex.data, pf: pf.data, nPf: pf.count ?? pf.data.length, un: un.data, nUn: un.count ?? un.data.length, nRep: rp.data.length, reps: rp.data, repT, nRem: rr.data.length, rems: rr.data, names };
+  return { rv: rv.data, sc: sc.data, ex: ex.data, pf: pf.data, nPf: pf.count ?? pf.data.length, un: un.data, nUn: un.count ?? un.data.length, nRep: rp.data.length, reps: rp.data, repT, nRem: rr.data.length, rems: rr.data, names, oc };
 }
 const ME_PAGE = 100;
 function mePage(tb, from) {
@@ -2068,13 +2072,20 @@ function renderMe(app) {
     : `<div class="mesearch"><p class="small">${esc(t("meSearchL"))}</p><input id="ms-${tb}" class="line" type="search" data-msearch="${tb}" maxlength="60" autocomplete="off" aria-label="${esc(t("meSearchL"))}" placeholder="${esc(t("meSearchPh"))}" style="font-size:16px;border-bottom-width:1px"><p class="sub small" data-mnote="${tb}">${esc(t("meLatest5b"))}</p></div><ul class="melist" data-mlist="${tb}">${items.slice(0, ML).map(addedRow[tb]).join("")}</ul>`;
   const pn = id => { const x = d.names[id]; return x ? pName(x) : "—"; };
   const KN = { review: t("kindReview"), school: t("kindSchool"), exam: t("kindExam"), reply: t("replyFrom") };
-  const stMark = done => `<span class="mark ${done ? "ok" : "warn"}">${esc(done ? t("stDone") : t("stOpen"))}</span>`;
+  // 結果：確認中／非表示になりました／削除されました／確認しました（変更なし）／対応しました
+  const ocMark = (key, done) => { const o = (d.oc || {})[key], v = o ? o.outcome : done ? "kept" : "open"; return `<span class="mark ${v === "open" ? "warn" : "ok"}">${esc(t("oc_" + v))}</span>`; };
+  const R = t("reasons"), SCP = t("scopes") || {};
+  const detail = (label, text) => `<span class="mereq-d"><b>${esc(label)}</b>${esc(text)}</span>`;
   const reqRows = [
     ...(d.reps || []).map(r => { const tg = d.repT[r.kind + "|" + r.target_id];
       const label = tg ? (tg.uni ? uName(uniById(tg.uni)) : `${pn(tg.pid)}　${tg.course}`) : t("repGone");
       const href = tg ? (tg.uni ? "#school." + tg.uni : "#p." + tg.pid) : "";
-      return { at: r.created_at, done: r.status === "done", html: `<li>${href ? `<a href="${href}">${esc(label)}</a>` : `<span>${esc(label)}</span>`}<span class="sub small">${esc(t("report"))}・${esc(KN[r.kind] || "")}・${fmtDate(r.created_at)}</span>${stMark(r.status === "done")}</li>` }; }),
-    ...d.rems.map(r => ({ at: r.created_at, done: r.status === "done", html: `<li>${r.professor_id ? `<a href="#p.${esc(r.professor_id)}">${esc(str(r.target, 60))}</a>` : `<span>${esc(str(r.target, 60))}</span>`}<span class="sub small">${esc(t("removalTitle"))}・${esc((r.scopes || [r.scope]).map(k => (t("scopes") || {})[k] || "").join("・"))}・${fmtDate(r.created_at)}</span>${stMark(r.status === "done")}</li>` })),
+      const o = (d.oc || {})["report|" + r.id], gone = o && o.outcome === "deleted";
+      const why = (r.reasons || [r.reason]).map(k => R[k] || k).join(S.LANG === "en" ? ", " : "、") + (r.note ? `（${str(r.note, 80)}）` : "");
+      return { at: r.created_at, done: r.status === "done", html: `<li class="mereq"><div class="mereq-h">${href && !gone ? `<a href="${href}">${esc(label)}</a>` : `<span>${esc(label)}</span>`}${ocMark("report|" + r.id, r.status === "done")}</div><span class="sub small">${esc(t("report"))}・${esc(KN[r.kind] || "")}・${fmtDate(r.created_at)}</span>${detail(t("meReqWhy"), why)}</li>` }; }),
+    ...d.rems.map(r => { const o = (d.oc || {})["removal|" + r.id], gone = o && o.outcome === "deleted";
+      const what = (r.scopes || [r.scope]).map(k => SCP[k] || "").filter(Boolean).join(S.LANG === "en" ? ", " : "、") + (r.scope_note ? `（${str(r.scope_note, 80)}）` : "");
+      return { at: r.created_at, done: r.status === "done", html: `<li class="mereq"><div class="mereq-h">${r.professor_id && !gone ? `<a href="#p.${esc(r.professor_id)}">${esc(str(r.target, 60))}</a>` : `<span>${esc(str(r.target, 60))}</span>`}${ocMark("removal|" + r.id, r.status === "done")}</div><span class="sub small">${esc(t("removalTitle"))}・${fmtDate(r.created_at)}</span>${detail(t("meReqWhat"), what)}</li>` }; }),
   ].sort((a, b) => (a.done - b.done) || (a.at < b.at ? 1 : -1)).map(x => x.html);
   const hiddenMark = r => (r.status === "hidden" ? `・<span class="sub">${esc(t("adminHidden"))}</span>` : "");
   const me = S.ME || {}, google = me.provider === "google";

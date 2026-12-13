@@ -731,3 +731,11 @@ p.note{width:fit-content;min-width:min(240px,100%);max-width:min(420px,100%);min
 .authm .authin{flex:1 0 auto;display:flex;flex-direction:column}
 .authm .authin > .auth-card{flex:1 0 auto}
 .authm .auth-card > .switch{margin-top:auto;padding-top:10px}
+
+/* マイページ：自分の通報・削除依頼（1件ごとに、対象と結果・種類と日付・理由を並べる） */
+.melist li.mereq{display:flex;flex-direction:column;align-items:stretch;gap:3px}
+.mereq-h{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mereq-h > a,.mereq-h > span:first-child{min-width:0;overflow-wrap:anywhere}
+.mereq-h .mark{flex:none}
+.mereq-d{font-size:14px;color:var(--sub)}
+.mereq-d b{font-weight:700;color:var(--ink)}
