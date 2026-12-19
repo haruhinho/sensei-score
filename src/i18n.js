@@ -745,5 +745,13 @@ Object.assign(T.en, {
 });
 Object.assign(T.ja, { admPost:"通報された投稿", admPostedOn:d=>`${d} に投稿`, admOpenPost:"この投稿を開く", admPostNotFound:"ページの中で、その投稿が見つかりませんでした。" });
 Object.assign(T.en, { admPost:"Reported post", admPostedOn:d=>`Posted ${d}`, admOpenPost:"Open this post", admPostNotFound:"Couldn't find that post on the page." });
+Object.assign(T.ja, { emSend:"確認コードを送る", emCode2:"今のメールアドレスにも、確認コードを送りました。", emCode2Note:"新しいメールアドレスの確認が済みました。続けて、今のメールアドレスに届いたコードを入力してください。",
+  emChanged:"メールアドレスを変更しました", emEnterCode:"確認コードを入力する", meEmailPending:e=>`${e} への変更を確認中です。`,
+  editLockedHidden:"この先生へのあなたのレビューは、運営によって非表示になっています。レビューは1人1件までのため、新しく書いたり、編集したりすることはできません。",
+  hiddenMark:"非表示", loggingOut:"ログアウトしています…" });
+Object.assign(T.en, { emSend:"Send code", emCode2:"We also sent a code to your current email:", emCode2Note:"Your new email is confirmed. Now enter the code sent to your current email.",
+  emChanged:"Email address changed", emEnterCode:"Enter code", meEmailPending:e=>`Waiting for confirmation of ${e}.`,
+  editLockedHidden:"Your review of this professor has been hidden by the moderators. Since each person can post one review per professor, you can't write a new one or edit it.",
+  hiddenMark:"Hidden", loggingOut:"Logging out…" });
 export const TERMS_VERSION="2026-10-20";
 export { T, LEGAL, PREFS, ENACTED };

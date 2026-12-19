@@ -160,11 +160,31 @@ function renderAuth() {
     btn.onclick = e => { e.stopPropagation(); const o = list.hidden; closeAllPd(); open(o); };
     if (!renderAuth.closer) { renderAuth.closer = true; pdClosers.push(() => { const l = $("#acct-list"), b2 = $("#acct-btn"); if (l) { l.hidden = true; b2.setAttribute("aria-expanded", "false"); } }); }
     list.querySelector("a").onclick = () => open(false);
-    a.querySelector("#acct-out").onclick = async () => { open(false); await sb.auth.signOut(); toast(t("signedOut")); go("home"); };
+    a.querySelector("#acct-out").onclick = () => { open(false); doLogout(); };
     return;
   }
   a.innerHTML = `<a class="btn sm" href="#login">${esc(t("loginBtn"))}</a><a class="btn sm solid mhide" href="#signup">${esc(t("signupBtn"))}</a>`;
 }
+
+/* ログアウト：サーバーからの返事がない・失敗したときも、このブラウザからは必ずログアウトする */
+async function doLogout() {
+  if (doLogout.busy) return; doLogout.busy = true;
+  const wait = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r({ error: { message: "timeout" } }), ms))]);
+  const ov = document.createElement("div"); ov.className = "gbusy"; ov.setAttribute("role", "status");
+  ov.innerHTML = `<div class="lbar" aria-hidden="true"><i></i></div><p></p>`; ov.querySelector("p").textContent = t("loggingOut");
+  document.body.appendChild(ov);
+  try {
+    let r = await wait(sb.auth.signOut(), 6000).catch(e => ({ error: e }));
+    if (r && r.error) { console.warn("signOut", r.error); r = await wait(sb.auth.signOut({ scope: "local" }), 3000).catch(e => ({ error: e })); }
+    if (r && r.error || S.AUTH === "in") {
+      // それでも残っているときは、保存されたログイン情報を消して読み込み直す
+      try { Object.keys(localStorage).filter(k => /^sb-.+-auth-token/.test(k)).forEach(k => localStorage.removeItem(k)); sessionStorage.setItem("kohyo.outmsg", "1"); } catch {}
+      location.replace(location.pathname + location.search); return;
+    }
+    ov.remove(); toast(t("signedOut")); go("home");
+  } finally { doLogout.busy = false; }
+}
+try { if (sessionStorage.getItem("kohyo.outmsg")) { sessionStorage.removeItem("kohyo.outmsg"); setTimeout(() => toast(t("signedOut")), 600); } } catch {}
 
 /* ===================================================================
    画面の描き分け
@@ -190,6 +210,8 @@ function render() {
   applyMode(); syncBar();
   // ヘッダーの高さは、検索バーの表示・非表示を決めたあとで測る（前の画面の検索バーの分だけトップが短くならないように）
   const hd = document.querySelector("header.top"); if (hd) document.documentElement.style.setProperty("--hdr", hd.offsetHeight + "px");
+  // 文字の読み込みやログイン状態の表示でヘッダーの高さが変わったときも、すぐに測り直す（スマホでトップの下の欄が見えないように）
+  if (hd && !render.ro && window.ResizeObserver) { render.ro = new ResizeObserver(() => document.documentElement.style.setProperty("--hdr", hd.offsetHeight + "px")); render.ro.observe(hd); }
   if (S.AUTH === "in" && !S.CONSENTED && r.v !== "legal") return renderConsent(app);
   const unis = unisAll();
   if (unis === undefined && !["legal", "guidelines", "login", "removal"].includes(r.v)) { app.innerHTML = LOADING(); return; }
@@ -473,9 +495,14 @@ function renderProf(app, pid) {
   if (rs === undefined) { app.innerHTML = LOADING(); return; }
   if (isErr(rs)) { app.innerHTML = LOADFAIL(); return; }
   const s = statsOf(rs), alt = pAlt(p);
-  const courses = [...new Set(rs.map(r => r.course))];
+  // 管理者には、非表示にしたレビュー・過去問も「非表示」の印を付けて見せる（数や集計には入れない）
+  const hrs = S.ISADMIN ? need("hrevs:" + pid, () => L.hiddenRevs(pid)) : null;
+  const revList = Array.isArray(hrs) && hrs.length ? [...rs, ...hrs].sort((a, b) => new Date(b.at) - new Date(a.at)) : rs;
+  const courses = [...new Set(revList.map(r => r.course))];
   if (S.profCourse && !courses.includes(S.profCourse)) S.profCourse = "";
   const exams = S.MYID ? need("exams:" + pid, () => L.exams(pid)) : null;
+  const hex = S.ISADMIN ? need("hexams:" + pid, () => L.hiddenExams(pid)) : null;
+  const examList = Array.isArray(exams) && Array.isArray(hex) && hex.length ? [...exams, ...hex].sort((a, b) => b.year - a.year || new Date(b.created_at) - new Date(a.created_at)) : exams;
   app.innerHTML = `
   ${crumb(["#home", t("top")], ["#u." + u.id, uName(u)], [null, pName(p)])}
   <section class="ph">
@@ -503,11 +530,11 @@ function renderProf(app, pid) {
     ${S.profTab === "rev" && courses.length > 1 ? `<div class="tabtools"><select id="cf" aria-label="${esc(t("filterCourse"))}"><option value="">${esc(t("allCourses"))}</option>${courses.map(c => `<option value="${esc(c)}" ${c === S.profCourse ? "selected" : ""}>${esc(cName(c))}</option>`).join("")}</select></div>` : ""}
     <div id="tabbody"></div>
   </section>`;
-  const cf = $("#cf"); if (cf) cf.onchange = () => { S.profCourse = cf.value; drawRevs(p, rs); };
+  const cf = $("#cf"); if (cf) cf.onchange = () => { S.profCourse = cf.value; drawRevs(p, revList); };
   $("#t-rev").onclick = () => { S.profTab = "rev"; renderProf(app, pid); };
   $("#t-exam").onclick = () => { S.profTab = "exam"; renderProf(app, pid); };
-  if (S.profTab === "rev") { $("#tabbody").innerHTML = '<div id="revs"></div>'; drawRevs(p, rs); }
-  else drawExams(p, exams);
+  if (S.profTab === "rev") { $("#tabbody").innerHTML = '<div id="revs"></div>'; drawRevs(p, revList); }
+  else drawExams(p, examList);
   drawSum(p, s, rs);
 }
 function distChart(s) {
@@ -521,20 +548,20 @@ function drawRevs(p, rs) {
   const replies = need("replies:" + p.id, () => L.replies(p.id)) || {};
   const canReply = (myVerified() || []).includes?.(p.id);
   el.innerHTML = list.length ? list.map(r => `
-    <article class="rev" data-post="${esc(r.id)}">
+    <article class="rev${r.hidden ? " ishidden" : ""}" data-post="${esc(r.id)}">
       <div class="sc"><div><small>${esc(t("ov"))}</small><span class="sq ${cls(r.q)}">${r.q.toFixed(1)}</span></div><div><small>${esc(t("diff"))}</small><span class="sq plain">${r.d.toFixed(1)}</span></div></div>
       <div class="bd">
-        <div class="l1"><span class="course">${esc(cName(r.course))}</span><span class="date">${fmtDate(r.at)}${r.edited ? `<span class="edited">${esc(t("editedMark"))}</span>` : ""}</span></div>
+        <div class="l1"><span class="course">${r.hidden ? `<span class="mark warn">${esc(t("hiddenMark"))}</span>` : ""}${esc(cName(r.course))}</span><span class="date">${fmtDate(r.at)}${r.edited ? `<span class="edited">${esc(t("editedMark"))}</span>` : ""}</span></div>
         <div class="at">${r.again != null ? `<span>${esc(t("again"))}<b>${esc(r.again ? t("yes") : t("no"))}</b></span>` : ""}${r.att != null ? `<span>${esc(t("att"))}<b>${esc(r.att ? t("req") : t("opt"))}</b></span>` : ""}${r.grade ? `<span>${esc(t("grade"))}<b>${esc(G[r.grade] || r.grade)}</b></span>` : ""}</div>
         ${r.text ? trP(r.id, r.text, "note") : ""}${replyHTML(r, replies[r.id], canReply)}
-        <div class="ft">${trB(r.id, r.text)}<span class="ftr">${r.mine ? `<span class="mark me">${esc(t("mine"))}</span><a class="del edl" href="#rate.${esc(p.id)}">${esc(t("edit"))}</a><button class="del" data-del="${esc(r.id)}">${esc(t("del"))}</button>` : reportBtn("review", r.id)}${S.ISADMIN ? adminHide("reviews", r.id) + adminDel("review", r.id) : ""}</span></div>
+        <div class="ft">${trB(r.id, r.text)}<span class="ftr">${r.mine ? `<span class="mark me">${esc(t("mine"))}</span>${r.hidden ? "" : `<a class="del edl" href="#rate.${esc(p.id)}">${esc(t("edit"))}</a>`}<button class="del" data-del="${esc(r.id)}">${esc(t("del"))}</button>` : r.hidden ? "" : reportBtn("review", r.id)}${S.ISADMIN ? adminHide("reviews", r.id, null, r.hidden) + adminDel("review", r.id) : ""}</span></div>
       </div>
     </article>`).join("") : `<div class="notice" style="margin-top:16px">${esc(rs.length ? t("noRevCourse") : t("noRev"))}</div>`;
   el.querySelectorAll("[data-del]").forEach(b => (b.onclick = async () => {
     if (!(await askDelete(t("cfReview")))) return;
     const { error } = await sb.from("reviews").delete().eq("id", b.dataset.del);
     if (error) return toast(t("delFail"));
-    invalidate("myrev", "revs:" + p.id, "profs:" + p.uni, "prof:" + p.id, "me"); toast(t("deleted")); render();
+    invalidate("myrev", "revs:" + p.id, "hrevs:" + p.id, "profs:" + p.uni, "prof:" + p.id, "me"); toast(t("deleted")); render();
   }));
 }
 
@@ -671,7 +698,7 @@ function renderRate(app, pid) {
   // すでにこの先生のレビューがあるときは、新しく書くのではなく、そのレビューを編集する
   const mine = need("myrev:" + pid, async () => { const { data, error } = await sb.from("reviews").select("id,course,quality,difficulty,would_take_again,attendance_required,grade,body,status").eq("professor_id", pid).eq("user_id", S.MYID).limit(1); if (error) throw error; return data[0] || null; });
   if (mine === undefined) { app.innerHTML = LOADING(); return; }
-  if (mine && mine.status !== "published") { app.innerHTML = `${crumb(["#home", t("top")], ["#p." + pid, pName(p)], [null, t("evalCrumb")])}<div class="notice"><b>${esc(t("editLockedHidden"))}</b></div>`; return; }
+  if (mine && mine.status !== "published") { app.innerHTML = `${crumb(["#home", t("top")], ["#p." + pid, pName(p)], [null, t("evalCrumb")])}<div class="notice"><b>${esc(t("editLockedHidden"))}</b></div>${S.ISADMIN ? `<div class="row">${adminHide("reviews", mine.id, null, true)}</div>` : ""}`; return; }
   if (!S.form || S.form.kind !== "rate" || S.form.pid !== pid) S.form = mine
     ? { kind: "rate", pid, editId: mine.id, course: mine.course, q: mine.quality, d: mine.difficulty, again: mine.would_take_again, att: mine.attendance_required, grade: mine.grade || "", text: mine.body || "" }
     : { kind: "rate", pid, course: "", q: null, d: null, again: null, att: null, grade: "", text: "" };
@@ -917,6 +944,8 @@ function renderSchool(app, uid) {
   const rows = need("school:" + uid, () => L.school(uid));
   if (rows === undefined) { app.innerHTML = LOADING(); return; }
   if (isErr(rows)) { app.innerHTML = LOADFAIL(); return; }
+  const hsr = S.ISADMIN ? need("hschool:" + uid, () => L.hiddenSchool(uid)) : null;
+  const shown = Array.isArray(hsr) && hsr.length ? [...rows, ...hsr].sort((a, b) => new Date(b.at) - new Date(a.at)) : rows;
   const n = rows.length, cat = {};
   for (const [k] of SCATS) cat[k] = n ? Math.round((rows.reduce((a, r) => a + r.s[k], 0) / n) * 10) / 10 : 0;
   const avg = n ? Math.round((Object.values(cat).reduce((a, v) => a + v, 0) / SCATS.length) * 10) / 10 : null;
@@ -935,13 +964,13 @@ function renderSchool(app, uid) {
   </div></section>
   <section>
     <div class="tabs"><button aria-selected="true">${esc(t("schoolRevs"))} ${n}</button></div>
-    <div>${rows.map(r => `
-      <article class="srev" data-post="${esc(r.id)}">
+    <div>${shown.map(r => `
+      <article class="srev${r.hidden ? " ishidden" : ""}" data-post="${esc(r.id)}">
         <div><span class="sq ${cls(rowAvg(r))}">${rowAvg(r).toFixed(1)}</span></div>
         <div class="bd">
           <div class="cats">${SCATS.map(c => `<span><small>${esc(scatL(c))}</small><b>${r.s[c[0]]}</b></span>`).join("")}</div>
           ${r.text ? trP(r.id, r.text, "note") : ""}
-          <div class="small sub ft" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span>${fmtDate(r.at)}</span>${r.text ? trB(r.id, r.text) : ""}<span class="ftr">${r.mine ? `<span class="mark me">${esc(t("mine"))}</span><button class="del" data-sdel="${esc(r.id)}">${esc(t("del"))}</button>` : reportBtn("school", r.id)}${S.ISADMIN ? adminHide("school_ratings", r.id) + adminDel("school", r.id) : ""}</span></div>
+          <div class="small sub ft" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span>${fmtDate(r.at)}</span>${r.text ? trB(r.id, r.text) : ""}<span class="ftr">${r.hidden ? `<span class="mark warn">${esc(t("hiddenMark"))}</span>` : ""}${r.mine ? `<span class="mark me">${esc(t("mine"))}</span><button class="del" data-sdel="${esc(r.id)}">${esc(t("del"))}</button>` : r.hidden ? "" : reportBtn("school", r.id)}${S.ISADMIN ? adminHide("school_ratings", r.id, null, r.hidden) + adminDel("school", r.id) : ""}</span></div>
         </div>
       </article>`).join("")}</div>
   </section>`;
@@ -1030,11 +1059,11 @@ function drawExams(p, list) {
   if (list === undefined) { el.innerHTML = LOADING(); return; }
   if (isErr(list)) { el.innerHTML = LOADFAIL(); return; }
   el.innerHTML = `${list.length ? list.map((x, i) => `
-    <article class="ex" data-post="${esc(x.id)}">
-      <div><div class="t">${esc(examTitle(x))}</div><div class="m"><span>${esc(cName(x.course))}</span><span>${esc(examSummary(x))}</span><span>${esc(t("sharedOn", fmtDate(x.created_at)))}${x.edited_at ? `<span class="edited">${esc(t("editedMark"))}</span>` : ""}</span></div></div>
+    <article class="ex${x.hidden ? " ishidden" : ""}" data-post="${esc(x.id)}">
+      <div><div class="t">${x.hidden ? `<span class="mark warn">${esc(t("hiddenMark"))}</span>` : ""}${esc(examTitle(x))}</div><div class="m"><span>${esc(cName(x.course))}</span><span>${esc(examSummary(x))}</span><span>${esc(t("sharedOn", fmtDate(x.created_at)))}${x.edited_at ? `<span class="edited">${esc(t("editedMark"))}</span>` : ""}</span></div></div>
       <div class="exbtns"><button class="lnkbtn" data-open="${i}">${esc(t("view"))}</button><button class="lnkbtn" data-dl="${i}">${esc(t("download"))}</button></div>
       ${x.memo ? trP(x.id, x.memo, "note") : ""}
-      <div class="ft">${x.memo ? trB(x.id, x.memo) : ""}<span class="ftr">${x.is_mine ? `<span class="mark me">${esc(t("myShare"))}</span><button class="del edl" data-eedit="${i}">${esc(t("edit"))}</button><button class="del" data-edel="${i}">${esc(t("del"))}</button>` : reportBtn("exam", x.id)}${S.ISADMIN ? adminHide("exams", x.id) + adminDel("exam", x.id) : ""}</span></div>
+      <div class="ft">${x.memo ? trB(x.id, x.memo) : ""}<span class="ftr">${x.is_mine ? `<span class="mark me">${esc(t("myShare"))}</span>${x.hidden ? "" : `<button class="del edl" data-eedit="${i}">${esc(t("edit"))}</button>`}<button class="del" data-edel="${i}">${esc(t("del"))}</button>` : x.hidden ? "" : reportBtn("exam", x.id)}${S.ISADMIN ? adminHide("exams", x.id, null, x.hidden) + adminDel("exam", x.id) : ""}</span></div>
     </article>`).join("") : `<div class="notice" style="margin-top:16px">${esc(t("noExam"))}</div>`}`;
   el.querySelectorAll("[data-open]").forEach(b => (b.onclick = () => openExam(list[+b.dataset.open])));
   el.querySelectorAll("[data-dl]").forEach(b => (b.onclick = async () => { b.disabled = true; try { await downloadExam(list[+b.dataset.dl]); } finally { b.disabled = false; } }));
@@ -2024,7 +2053,7 @@ document.addEventListener("click", async e => {
     if (rqs && rqs.length) extra = rqs.map(r => `${t("removalTitle")}：${String(r.reason || "").slice(0, 200)}`).join(" / ");
   }
   if (kind) await logAdmin(kind, id, on === "1" ? "hidden" : "restored", snap, extra);
-  invalidate("admin", "revs", "school", "exams", "profs", "prof", "unis", "myrep");
+  invalidate("admin", "revs", "school", "exams", "profs", "prof", "unis", "myrep", "myrev", "hrevs", "hexams", "hschool");
   toast(on === "1" ? t("hiddenDone") : t("unhiddenDone"));
   if (on === "1" && table === "professors" && route().v === "prof") go("home"); else render();
 });
@@ -2042,7 +2071,7 @@ document.addEventListener("click", async e => {
   else ok = !(await sb.from(TBL[kind]).delete().eq("id", id)).error;
   if (!ok) return toast(t("delFail"));
   await logAdmin(kind, id, "deleted", snap);
-  invalidate("admin", "revs", "school", "exams", "profs", "prof", "myrev", "mysr", "me", "myrep");
+  invalidate("admin", "revs", "school", "exams", "profs", "prof", "myrev", "mysr", "me", "myrep", "hrevs", "hexams", "hschool");
   toast(t("deleted")); render();
 });
 
@@ -2217,10 +2246,11 @@ function renderMe(app) {
       }, 300);
     };
   });
-  $("#me-out").onclick = async () => { await sb.auth.signOut(); toast(t("signedOut")); go("home"); };
+  $("#me-out").onclick = () => doLogout();
   $("#me-leave").onclick = openLeave;
   $("#me-email").textContent = me.email || "—";
-  const ne = $("#me-newemail"); if (ne) ne.textContent = t("meEmailPending", me.newEmail);
+  const ne = $("#me-newemail");
+  if (ne) { ne.textContent = t("meEmailPending", me.newEmail) + " "; const cb = document.createElement("button"); cb.type = "button"; cb.className = "linkbtn"; cb.textContent = t("emEnterCode"); cb.onclick = () => openEmailCode(me.newEmail); ne.appendChild(cb); }
   const ee = $("#me-email-edit"); if (ee) ee.onclick = openEmailChange;
   const pe = $("#me-pw-edit"); if (pe) pe.onclick = openPwChange;
   $("#me-name-edit").onclick = () => editName();
@@ -2301,9 +2331,64 @@ function openEmailChange() {
       busyOff(f);
     } finally { S.busy = false; if (btn.isConnected) btn.disabled = false; }
     if (error) return setMsg(authErr(error), 1);
-    f.innerHTML = `<h2>${esc(t("emChangeTitle"))}</h2><div class="notice"><b></b></div><div class="row"><button class="btn" type="button" data-close>${esc(t("close"))}</button></div>`;
-    f.querySelector("b").textContent = t("emSent", em);
+    codeMark(); emailCodeStep(v, f, em, myEmail);
   };
+}
+/* メールアドレスの変更：新しいメールアドレスに届いた6桁の確認コードを入力する（新規登録・パスワードの再設定と同じ形）
+   Supabase の「Secure email change」がオンのときは、今のメールアドレスにもコードが届くので、2つ目のコードも入力してもらう */
+function emailCodeStep(v, f, newEmail, oldEmail) {
+  let sentAt = Date.now(), second = false;
+  f.classList.add("auth-card");
+  f.innerHTML = `<h2>${esc(t("emChangeTitle"))}</h2>
+    <div class="codelead"><p class="ec-lead"></p><p><b class="nobr" style="display:block"></b></p><p>${brComma(t("spamNote"))}</p></div>
+    <label class="lb small" for="ec-code"><b>${esc(t("cCodeL"))}</b></label>
+    <div class="coderow"><input id="ec-code" class="box codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" spellcheck="false"><button class="btn solid" type="submit" id="ec-ok">${esc(t("cCodeBtn"))}</button></div>
+    <p class="small coderow2"><button type="button" class="linkbtn" id="ec-resend"></button></p>
+    <div class="msg" id="ec-msg" aria-live="polite"></div>`;
+  const lead = f.querySelector(".ec-lead"), to = f.querySelector(".codelead b"), inp = f.querySelector("#ec-code"), msg = f.querySelector("#ec-msg"), rs = f.querySelector("#ec-resend");
+  const setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
+  const paint = () => { lead.innerHTML = brComma(second ? t("emCode2") : t("codeSentTo")); to.textContent = second ? oldEmail : newEmail; };
+  paint();
+  const tick = () => { if (!rs.isConnected) return; const left = codeLeft(); rs.disabled = left > 0; rs.textContent = left > 0 ? t("cResendIn", left) : t("cResend"); if (left > 0) setTimeout(tick, 1000); };
+  tick();
+  rs.onclick = async () => {
+    if (codeLeft() > 0) return tick();
+    rs.disabled = true; busyOn(f, t("sending"));
+    const r = await sb.auth.resend({ type: "email_change", email: newEmail });
+    busyOff(f);
+    if (r.error) setMsg(authErr(r.error), 1); else { codeMark(); sentAt = Date.now(); setMsg(t("cResent")); }
+    tick();
+  };
+  inp.oninput = () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 6); };
+  inp.focus({ preventScroll: true });
+  f.onsubmit = async e => {
+    e.preventDefault(); if (S.busy) return;
+    const code = inp.value;
+    if (!/^\d{6}$/.test(code)) return setMsg(t("eCode"), 1);
+    S.busy = true; busyOn(f, t("verifying"));
+    try {
+      // どちらのメールアドレスに届いたコードでも確かめられるように、新しい方→今の方の順に試す
+      let r = await sb.auth.verifyOtp({ email: newEmail, token: code, type: "email_change" });
+      if (r.error && oldEmail) { const r2 = await sb.auth.verifyOtp({ email: oldEmail, token: code, type: "email_change" }); if (!r2.error) r = r2; }
+      if (r.error) { busyOff(f); inp.select(); return setMsg(codeErr(r.error, sentAt), 1); }
+      const { data } = await sb.auth.getUser();
+      busyOff(f);
+      const nowEmail = String((data && data.user && data.user.email) || "").toLowerCase();
+      if (nowEmail === newEmail.toLowerCase()) {
+        invalidate("me"); v.close(); toast(t("emChanged"));
+        if (data && data.user && S.ME) { setMe(data.user); renderAuth(); }
+        if (route().v === "me") render();
+        return;
+      }
+      // もう一方のメールアドレスのコードがまだ（Secure email change がオンのとき）
+      second = true; inp.value = ""; paint(); setMsg(t("emCode2Note")); inp.focus();
+    } finally { S.busy = false; busyOff(f); }
+  };
+}
+/* マイページの「確認コードを入力する」：変更の途中から続ける */
+function openEmailCode(newEmail) {
+  const v = modal(`<form class="mbox auth-card" novalidate></form>`);
+  emailCodeStep(v, v.querySelector("form"), newEmail, (S.ME && S.ME.email) || "");
 }
 function openLeave() {
   const v = modal(`<form class="mbox auth-card" novalidate><h2>${esc(t("leaveTitle"))}</h2><p>${esc(t("leaveLead2"))}</p>
@@ -2928,7 +3013,7 @@ async function applySession(session) {
     }
     try { localStorage.removeItem("kohyo.agreed"); sessionStorage.removeItem("kohyo.agreed"); } catch {}
   }
-  invalidate("myver", "myrep", "myclaims", "me", "admin", "revs", "replies", "exams", "school");
+  invalidate("myver", "myrep", "myclaims", "me", "admin", "revs", "replies", "exams", "school", "hrevs", "hexams", "hschool", "myrev");
   renderAuth(); render();
 }
 function applyTheme(v) {
