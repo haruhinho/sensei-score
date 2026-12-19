@@ -120,6 +120,8 @@ export const L = {
   summary: pid => sb.from("summaries").select("*").eq("professor_id", pid).then(({ data, error }) => { if (error) throw error; return Object.fromEntries(data.map(r => [r.lang, { lines: r.lines, count: r.review_count, sig: r.sig || "" }])); }),
   exams: pid => sb.from("exams_public").select("*").eq("professor_id", pid).order("year", { ascending: false }).then(({ data, error }) => { if (error) throw error; return data; }),
   school: uid => all(() => sb.from("school_ratings_public").select("*").eq("university_id", uid).order("created_at", { ascending: false })).then(rs => rs.map(rowToSchool)),
+  // 保存した先生（自分の分だけ。新しい順）
+  favs: () => sb.from("favorites").select("professor_id,created_at,professors(id,name,name_en,dept,university_id)").order("created_at", { ascending: false }).then(({ data, error }) => { if (error) throw error; return data; }),
   // 管理者だけ：非表示にした投稿（「非表示」の印を付けて、公開中の投稿と一緒に一覧に出す）
   hiddenRevs: pid => sb.from("reviews").select("*").eq("professor_id", pid).eq("status", "hidden").then(({ data, error }) => { if (error) throw error; return data.map(r => ({ ...rowToRev({ ...r, is_mine: r.user_id === S.MYID }), hidden: true })); }),
   hiddenExams: pid => sb.from("exams").select("*").eq("professor_id", pid).eq("status", "hidden").then(({ data, error }) => { if (error) throw error; return data.map(x => ({ ...x, is_mine: x.user_id === S.MYID, hidden: true })); }),

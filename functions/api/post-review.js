@@ -11,7 +11,9 @@ export const onRequestPost = handler(async ({ request, env }) => {
   if (!isUuid(professorId) || !course || quality == null || difficulty == null) return fail("invalid");
   const len = [...text].length;
   if (len > 350) return fail("invalid_length");
-  const grade = GRADES.includes(b.grade) ? b.grade : null;
+  // 成績：秀・優・良・可・不可、または点数（0〜100。数字だけで保存）
+  const gs = String(b.grade ?? "").trim();
+  const grade = GRADES.includes(gs) ? gs : /^(100|[1-9]?\d)$/.test(gs) ? String(+gs) : null;
   const prof = await db(env, `professors?id=eq.${professorId}&status=eq.active&select=id`);
   if (!prof.length) return fail("not_found", 404);
   // 編集：自分のレビューだけ。通報されて運営が確認中のあいだは編集できない（中身を差し替えられないように）

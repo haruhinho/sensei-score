@@ -814,10 +814,6 @@ label.small[for="all-dept"]{font-weight:700;color:var(--sub)}
 .authmodal .mbox.authm,.docmodal .mbox.docm{height:min(780px,calc(100vh - var(--mtop) - 16px));height:min(780px,calc(100svh - var(--mtop) - 16px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)));max-height:none}
 /* 読み込み中の画面も、トップと同じく、下の欄は3色の帯だけが見えるようにする */
 #app:has(.loading),body.is-loading #app{min-height:calc(100vh - var(--hdr, 64px) - 38px);min-height:calc(100svh - var(--hdr, 64px) - 38px)}
-/* 待ち時間の表示（画面の切り替え・読み込み中）：0.3秒たっても終わらないときだけ見えるようにする */
-.navbusy{position:fixed;left:50%;top:calc(var(--hdr, 64px) + 14px);transform:translateX(-50%);z-index:9000;display:flex;align-items:center;gap:10px;padding:8px 16px;border-radius:var(--r-pill);background:var(--paper);border:1px solid var(--rule);box-shadow:0 6px 20px rgba(0,0,0,.12);font-size:14px;font-weight:600;color:var(--sub);white-space:nowrap;pointer-events:none;opacity:0;will-change:opacity;animation:nbin .15s ease .3s forwards}
-.navbusy .lbar{width:72px}
-@keyframes nbin{to{opacity:1}}
 /* スマホでも、トップと読み込み中の画面は、今見えている画面の高さ（アドレスバーの出し入れを含む）に合わせて、下の欄は3色の帯だけにする */
 body.at-home main,main:empty,#app:has(.loading),body.is-loading #app{min-height:calc(100vh - var(--hdr, 64px) - 38px);min-height:calc(100dvh - var(--hdr, 64px) - 38px)}
 /* 選ぶ欄（年度・学部・期間・並び順・授業など）も押すものなので丸い形に。どのブラウザでも同じ見た目になるよう、矢印は自分で描く */
@@ -828,3 +824,69 @@ input[type=file]{font-size:15px}
 input[type=file]::file-selector-button{border:1px solid var(--ink);border-radius:var(--r-pill);background:var(--paper);color:var(--ink);padding:7px 18px;margin-right:12px;font:inherit;font-weight:700;cursor:pointer}
 input[type=file]::file-selector-button:hover{background:var(--faint)}
 #e-thumbs:empty,#e-fmsg:empty{display:none}
+
+/* ===== 2026-12-19（2） ===== */
+/* スマホ（幅640px以下）では、上の検索欄（評価の種類・先生・大学）を出さない。
+   先生・学部・大学へは、各ページの道しるべ（トップ／大学／学部／先生）と本文のリンクから移る。評価は先生のページのボタンから。
+   （「スマホとPCで表示をそろえる」の例外：依頼者の指示による） */
+@media (max-width:640px){#bar{display:none!important}}
+/* 選ぶ欄：閉じているときは丸いボタン、開いたときの一覧は .pd-list と同じ形（全ページ共通） */
+.sel{position:relative;display:inline-block;max-width:100%;vertical-align:middle}
+.selhide{position:absolute!important;opacity:0!important;pointer-events:none!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;border:0!important;left:0;bottom:0}
+.selbtn{display:inline-flex;align-items:center;max-width:100%;min-height:38px;padding:6px 38px 6px 16px;border:1px solid var(--ink);border-radius:var(--r-pill);background-color:var(--paper);color:var(--ink);font:inherit;font-size:16px;line-height:1.5;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  background-image:linear-gradient(45deg,transparent 50%,var(--ink) 50%),linear-gradient(135deg,var(--ink) 50%,transparent 50%);background-position:right 20px center,right 15px center;background-size:5px 5px;background-repeat:no-repeat}
+.selbtn:hover{background-color:var(--faint)}
+.selbtn:disabled{opacity:.5;cursor:default}
+.sellist{position:absolute;top:100%;left:0;z-index:30;min-width:max(100%,8em);max-height:min(320px,50vh);overflow:auto;list-style:none}
+.admsel .sel{margin-left:6px}
+/* 入力の候補（ヘッダーの先生・大学、削除依頼・本人確認の大学・先生）も同じ形の一覧に */
+.dd{margin-top:6px;padding:6px;border:1px solid var(--rule);border-radius:18px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.dd li a,.dd li .none{border-top:0!important;border-radius:var(--r-pill);padding:8px 14px}
+.dd li.additem a{border-radius:var(--r-pill)}
+/* ===== 余白と文字の決まり（ポップアップ・ログイン・登録・再設定・各フォーム。2026-12-19） =====
+   見出し → 20px の下に 12px ／ 説明文 15px・行間1.8 ／ 項目名 15px 太字、上 14px・下 6px ／ 入力欄の下の補足 14px、上 8px
+   入力欄 → 決定ボタンは 20px ／ ボタン → その下のリンク 14px ／ メッセージは上 12px ／ ボタンの並びは上 20px */
+.mbox h2,.authm .authh{font-size:20px;line-height:1.5}
+#lg-form,#rs-form,#np-form,form.mbox{display:flex;flex-direction:column;gap:0}
+form.mbox > h2{margin:0 32px 12px 0}
+:is(#lg-form,#rs-form,#np-form,form.mbox) > :is(p,.codelead){margin:0;font-size:15px;line-height:1.8}
+:is(#lg-form,#rs-form,#np-form,form.mbox) > p + p{margin-top:4px}
+.codelead{gap:4px}
+.codelead p{font-size:15px;line-height:1.8}
+:is(#lg-form,#rs-form,#np-form,form.mbox) > .lb{display:block;margin:14px 0 6px!important;font-size:15px;line-height:1.5}
+:is(#lg-form,#rs-form,#np-form) > .lb:first-child{margin-top:0!important}
+form.mbox > h2 + .lb{margin-top:4px!important}
+:is(#lg-form,#rs-form,#np-form,form.mbox) > :is(.box,.pwrow,.coderow,input){margin:0}
+:is(#lg-form,#rs-form,#np-form,form.mbox) > .pwrules{margin:8px 0 0!important;font-size:14px;line-height:1.6;flex-direction:row;flex-wrap:wrap;gap:0 14px}
+:is(#lg-form,#rs-form,#np-form,form.mbox) > .agree{margin-top:14px}
+:is(#lg-form,#rs-form,#np-form,form.mbox) > :is(.btn,.row){margin-top:20px}
+:is(#lg-form,#rs-form,#np-form,form.mbox) > .btn + :is(p.small,.coderow2){margin-top:14px}
+:is(#lg-form,#rs-form,#np-form,form.mbox) > .coderow + .coderow2{margin-top:12px}
+:is(#lg-form,#rs-form,#np-form,form.mbox) > .msg{margin-top:12px}
+:is(#lg-form,#rs-form,#np-form,form.mbox) > .msg:empty{margin-top:0}
+.pwrules{flex-direction:row;flex-wrap:wrap;gap:0 14px;font-size:14px}
+/* 確認のポップアップ（削除・非表示・ログアウトなど）：見出し、本文（黒）、補足（灰色）、ボタンの並び */
+.mbox.cf h2{margin:0 32px 12px 0}
+.mbox.cf p{margin:0;font-size:15px;line-height:1.8;font-weight:500}
+.mbox.cf .cfd{color:var(--ink);font-weight:500}
+.mbox.cf h2 + p.small{color:var(--ink)}
+.mbox.cf .cfd + p{margin-top:4px;color:var(--sub)}
+.mbox.cf p:empty{display:none}
+.mbox.cf .row,.mbox > .row{margin-top:20px;gap:10px}
+/* ログイン⇔新規登録の切り替えで中身が左右にずれないよう、スクロールバーの場所を常にとっておく */
+.mbox{scrollbar-gutter:stable}
+/* ログイン・新規登録のポップアップ：見出し・タブ・Google のボタン・「または」の間も同じ考え方で少し詰める */
+.authm .auth-card{gap:12px}
+.authm .auth-card .or{margin:2px 0}
+/* マイページ：ボタンの並びは間を 10px、まだ何もない欄の「まだありません。」は見出しとの間を一覧と同じに */
+.mebtn{display:flex;flex-wrap:wrap;gap:10px}
+.mesec > p{margin:12px 0 0}
+.mesec > p + p,.mesec > .mebtn + p{margin-top:10px}
+.selbtn{-webkit-user-select:none;user-select:none}
+/* 先生のページのボタンの並び（評価する・過去問を共有・保存する） */
+.title .row .favbtn,.row .favbtn{white-space:nowrap}
+.favbtn[aria-pressed="true"]{background:color-mix(in srgb,var(--ink) 8%,var(--paper));border-color:var(--ink)}
+/* 成績の点数の入力 */
+.ptrow{display:flex;align-items:center;gap:8px;margin-top:12px}
+.ptrow input{width:5em;text-align:right}
+.ptrow span{color:var(--sub);font-size:15px}

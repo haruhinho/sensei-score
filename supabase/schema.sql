@@ -100,7 +100,7 @@ create table if not exists public.reviews (
   difficulty smallint not null check (difficulty between 1 and 5),
   would_take_again boolean,
   attendance_required boolean,
-  grade text check (grade in ('秀','優','良','可','不可')),
+  grade text check (grade is null or grade in ('秀','優','良','可','不可') or grade ~ '^(100|[1-9]?[0-9])$'),  -- 点数（0〜100）も可（2026-12-19）
   body text check (body is null or char_length(body) between 1 and 350),
   ai_checked boolean not null default false,
   status text not null default 'published' check (status in ('published','hidden')),
@@ -693,3 +693,19 @@ $$;
 revoke all on function public.my_request_outcomes() from public, anon;
 grant execute on function public.my_request_outcomes() to authenticated;
 select 'ok' as result;
+
+-- ===== 2026-12-19：気になる先生の保存 =====
+create table if not exists public.favorites (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  professor_id uuid not null references public.professors(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_id, professor_id)
+);
+alter table public.favorites enable row level security;
+drop policy if exists favorites_select_own on public.favorites;
+drop policy if exists favorites_insert_own on public.favorites;
+drop policy if exists favorites_delete_own on public.favorites;
+create policy favorites_select_own on public.favorites for select to authenticated using (user_id = auth.uid());
+create policy favorites_insert_own on public.favorites for insert to authenticated with check (user_id = auth.uid());
+create policy favorites_delete_own on public.favorites for delete to authenticated using (user_id = auth.uid());
+grant select, insert, delete on public.favorites to authenticated;

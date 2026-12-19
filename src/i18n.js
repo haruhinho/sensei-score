@@ -753,5 +753,13 @@ Object.assign(T.en, { emSend:"Send code", emCode2:"We also sent a code to your c
   emChanged:"Email address changed", emEnterCode:"Enter code", meEmailPending:e=>`Waiting for confirmation of ${e}.`,
   editLockedHidden:"Your review of this professor has been hidden by the moderators. Since each person can post one review per professor, you can't write a new one or edit it.",
   hiddenMark:"Hidden", loggingOut:"Logging out…" });
+Object.assign(T.ja, { gradeByPts:"点数", gradePts:n=>`${n}点`, gradePtsUnit:"点（0〜100）", ePts:"成績の点数は、0〜100の数字で入力してください。" });
+Object.assign(T.en, { gradeByPts:"Score", gradePts:n=>`${n}/100`, gradePtsUnit:"/ 100", ePts:"Enter the score as a number from 0 to 100." });
+Object.assign(T.ja, { favOff:"☆ 保存する", saveFail:"保存できませんでした。時間をおいてお試しください。", favOn:"★ 保存済み", favAdded:"先生を保存しました", favRemoved:"保存を外しました", unfav:"外す", meFavs:"保存した先生", meFavsNone:"先生のページの「☆ 保存する」で、気になる先生をここに保存できます。",
+  signOutOthers:"ほかの端末からログアウト", signOutOthersNote:"このブラウザ以外（ほかのスマホやパソコンなど）のログインをすべて終わらせます。", signOutOthersOk:"ログアウトさせる", signOutOthersDone:"ほかの端末からログアウトしました", signOutOthersFail:"ほかの端末からのログアウトに失敗しました。時間をおいてお試しください。",
+  mePwNone:"未設定（Googleでログイン）", mePwSet:"パスワードを設定する", mePwSetLead:"設定すると、Google のほかに、メールアドレスとパスワードでもログインできます。", mePwSetDone:"パスワードを設定しました" });
+Object.assign(T.en, { favOff:"☆ Save", saveFail:"Could not save. Please try again later.", favOn:"★ Saved", favAdded:"Professor saved", favRemoved:"Removed from saved", unfav:"Remove", meFavs:"Saved professors", meFavsNone:"Use “☆ Save” on a professor's page to keep them here.",
+  signOutOthers:"Log out other devices", signOutOthersNote:"Ends every login except this browser (other phones, computers, etc.).", signOutOthersOk:"Log them out", signOutOthersDone:"Logged out of other devices", signOutOthersFail:"Couldn't log out other devices. Please try again later.",
+  mePwNone:"Not set (Google login)", mePwSet:"Set a password", mePwSetLead:"After setting one, you can also log in with your email and password.", mePwSetDone:"Password set" });
 export const TERMS_VERSION="2026-10-20";
 export { T, LEGAL, PREFS, ENACTED };

@@ -6,10 +6,12 @@ import { checkAdblock } from "./ads.js";
 import {
   sb, configured, S, t, $, esc, str, intIn, norm, flip, fmtDate, cls, hasJa, toast, rememberUni,
   uName, uPref, pName, pAlt, dName, cName, profMatches, sameProf, uniMatches, sameUni,
-  need, peek, pendingCount, invalidate, isErr, onDataLoaded, L, api, errText, SCATS, rowToUni, rowToProf,
+  need, peek, invalidate, isErr, onDataLoaded, L, api, errText, SCATS, rowToUni, rowToProf,
 } from "./core.js";
 
 const GRADES = ["秀", "優", "良", "可", "不可"];
+// 成績は「秀・優・良・可・不可」か、点数（0〜100）。点数は数字だけで保存し、表示のときに「点」を付ける
+const isPts = g => /^(100|[1-9]?\d)$/.test(String(g || ""));
 const TERMS = ["前期", "後期", "通年", "集中"];
 const KINDS = ["期末試験", "中間試験", "小テスト", "レポート課題", "その他"];
 // 読み込み中：ブランドの3色の線が左右に流れる
@@ -82,16 +84,19 @@ window.addEventListener("scroll", () => {
 // （ブラウザが後から先頭へ戻すことがあるので、しばらくのあいだ何度か位置を合わせ直す）
 function applyScroll(last) {
   if (wantY == null) return;
+  // まだ「読み込んでいます」の画面のときは、前の位置に動かさない（読み込み表示が画面の外に出て、白い画面に見えないように）。
+  // 読み込みが終わって描き直したときに、前の位置へ戻す
+  if (document.querySelector("#app .loading")) { window.scrollTo(0, 0); wantUntil = Math.max(wantUntil, Date.now() + 1500); return; }
   window.scrollTo(0, wantY);
   if (last || Date.now() > wantUntil) { wantY = null; SCR[curKey] = Math.round(scrollY); }
 }
 window.addEventListener("hashchange", () => {
   const nv = route().v;
   // トップへ戻ったとき、開いたままのページが古い版なら、新しい版を読み込み直す（/ を開いたときと同じ画面にする）
-  // （確かめているあいだと、読み込み直すあいだは、待ち時間の表示を出す）
+  // （読み込み直すあいだは、ふつうの「読み込んでいます」の画面を出す）
   if (nv === "home" && Date.now() - (S.staleAt || 0) > 60e3) {
-    S.staleAt = Date.now(); nbHold++; nbSync();
-    appIsStale().then(s => { if (s) location.replace(location.pathname + location.search); else { nbHold--; nbSync(); } });
+    S.staleAt = Date.now();
+    appIsStale().then(s => { if (s) { $("#app").innerHTML = LOADING(); location.replace(location.pathname + location.search); } });
   }
   if (nv === "admin") invalidate("admin");
   if (nv === "me") invalidate("me", "myclaims");
@@ -101,14 +106,8 @@ window.addEventListener("hashchange", () => {
   curKey = histKey();
   wantY = back && SCR[curKey] ? SCR[curKey] : null; wantUntil = Date.now() + 1600;
   if (back && wantY) S.animNext = false;
-  // 先に「読み込んでいます…」を画面に出せるようにしてから描く（描くのに時間がかかっても、止まって見えないように）
-  nbHold++; nbSync();
-  afterPaint(() => {
-    try {
-      render();
-      if (wantY == null) window.scrollTo(0, 0); else [50, 150, 400, 900].forEach(ms => setTimeout(applyScroll, ms)), setTimeout(() => applyScroll(true), 1500);
-    } finally { nbHold--; nbSync(); }
-  });
+  render();
+  if (wantY == null) window.scrollTo(0, 0); else [50, 150, 400, 900].forEach(ms => setTimeout(applyScroll, ms)), setTimeout(() => applyScroll(true), 1500);
 });
 
 /* 今いるページと同じリンクを押したときは、入力中の内容を消して先頭から描き直す
@@ -225,7 +224,6 @@ function render() {
   fn(app, r.id);
   applyScroll();
   focusPostLater();
-  nbSync();
 }
 // データが届いたときの描き直し（入力中の画面は書き換えない）
 function rerenderSafe() {
@@ -236,32 +234,59 @@ function rerenderSafe() {
   if (S.form && ["rate", "add", "srate", "exam", "removal", "adduni", "faculty"].includes(v) && S.form.started) return;
   render();
 }
-onDataLoaded(() => { rerenderSafe(); nbSync(); });
+onDataLoaded(rerenderSafe);
 
-/* 待ち時間の表示：画面を切り替えた直後や、データを読み込んでいるのに画面に「読み込んでいます」が出ていないときに、
-   画面の上の方に小さく「読み込んでいます…」を出す（0.3秒以内に終わるときは、CSS で見えないままにして、ちらつかせない） */
-var nbHold = 0, NB = null;
-function nbSync() {
-  const on = nbHold > 0 || (pendingCount() > 0 && !document.querySelector("#app .loading") && !document.querySelector(".gbusy"));
-  if (on) {
-    if (!NB) { NB = document.createElement("div"); NB.className = "navbusy"; NB.setAttribute("role", "status"); NB.setAttribute("aria-live", "polite"); NB.innerHTML = `<div class="lbar" aria-hidden="true"><i></i></div><span></span>`; }
-    clearTimeout(nbSync.off); NB.lastChild.textContent = t("loading");
-    if (!NB.isConnected) document.body.appendChild(NB);
-  } else if (NB && NB.isConnected) {
-    // 読み込みが続けて起こるときに点滅しないよう、消すのは少し待ってから
-    clearTimeout(nbSync.off); nbSync.off = setTimeout(() => { if (!(nbHold > 0 || pendingCount() > 0 && !document.querySelector("#app .loading"))) NB.remove(); }, 200);
-  }
+/* 選ぶ欄（select）：どのブラウザでも同じ見た目になるよう、開いたときの一覧を言語・評価の種類の切り替えと同じ形（.pd-list）にする。
+   元の select は値と change の通知のために残し、見えないようにする（画面に select が加わったら自動でつける） */
+function enhanceSelect(sel) {
+  if (sel.dataset.enh) return; sel.dataset.enh = "1";
+  const wrap = document.createElement("span"); wrap.className = "sel";
+  sel.parentNode.insertBefore(wrap, sel); wrap.appendChild(sel);
+  sel.classList.add("selhide"); sel.tabIndex = -1; sel.setAttribute("aria-hidden", "true");
+  const btn = document.createElement("button"); btn.type = "button"; btn.className = "selbtn"; btn.setAttribute("aria-haspopup", "listbox"); btn.setAttribute("aria-expanded", "false");
+  const lab = sel.id && document.querySelector(`label[for="${CSS.escape(sel.id)}"]`);
+  btn.setAttribute("aria-label", sel.getAttribute("aria-label") || (lab ? lab.textContent.trim() : "") || (sel.closest("label") ? sel.closest("label").textContent.trim() : ""));
+  if (lab) lab.onclick = e => { e.preventDefault(); btn.focus(); };
+  const list = document.createElement("ul"); list.className = "pd-list sellist"; list.setAttribute("role", "listbox"); list.hidden = true;
+  wrap.append(btn, list);
+  const sync = () => { const o = sel.options[sel.selectedIndex]; btn.textContent = o ? o.textContent : ""; btn.disabled = sel.disabled; };
+  const close = () => { list.hidden = true; btn.setAttribute("aria-expanded", "false"); };
+  const open = () => {
+    document.querySelectorAll(".sellist").forEach(l => { if (l !== list) { l.hidden = true; l.previousSibling && l.previousSibling.setAttribute("aria-expanded", "false"); } });
+    closeAllPd();
+    list.innerHTML = [...sel.options].map((o, i) => `<li role="none"><button type="button" role="option" data-i="${i}" aria-selected="${i === sel.selectedIndex}">${esc(o.textContent)}</button></li>`).join("");
+    list.hidden = false; btn.setAttribute("aria-expanded", "true");
+    const cur = list.querySelector('[aria-selected="true"]') || list.querySelector("button");
+    if (cur) { cur.focus({ preventScroll: true }); cur.scrollIntoView({ block: "nearest" }); }
+  };
+  btn.onclick = e => { e.stopPropagation(); if (list.hidden) open(); else close(); };
+  btn.onkeydown = e => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); open(); } };
+  list.onclick = e => {
+    const b = e.target.closest("[data-i]"); if (!b) return; e.stopPropagation();
+    sel.selectedIndex = +b.dataset.i; sync(); close(); btn.focus();
+    sel.dispatchEvent(new Event("input", { bubbles: true })); sel.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  list.onkeydown = e => {
+    const items = [...list.querySelectorAll("button")], i = items.indexOf(document.activeElement);
+    if (e.key === "ArrowDown") { e.preventDefault(); (items[i + 1] || items[i]).focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); (items[i - 1] || items[0]).focus(); }
+    else if (e.key === "Escape" || e.key === "Tab") { close(); if (e.key === "Escape") { e.stopPropagation(); btn.focus(); } }
+  };
+  sel.addEventListener("change", sync);
+  sync();
 }
-// 画面に一度描かれてから実行する（バックグラウンドのタブでも止まらないよう、0.1秒後にも試す）
-function afterPaint(f) {
-  let done = false; const g = () => { if (!done) { done = true; f(); } };
-  requestAnimationFrame(() => setTimeout(g, 0)); setTimeout(g, 100);
-}
+document.addEventListener("click", e => { if (!e.target.closest(".sel")) document.querySelectorAll(".sellist").forEach(l => { if (!l.hidden) { l.hidden = true; l.previousSibling.setAttribute("aria-expanded", "false"); } }); });
+new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.tagName === "SELECT") enhanceSelect(n); else n.querySelectorAll && n.querySelectorAll("select").forEach(enhanceSelect); } })
+  .observe(document.body, { childList: true, subtree: true });
+document.querySelectorAll("select").forEach(enhanceSelect);
+
 // 読み込み中の画面では、トップと同じく、下の欄は色の帯だけが見えるようにする（:has が使えないブラウザ向けの印）
 const markLoading = () => document.body.classList.toggle("is-loading", !!document.querySelector("#app .loading"));
 new MutationObserver(markLoading).observe(document.getElementById("app"), { childList: true, subtree: true }); markLoading();
 
-const crumb = (...parts) => `<nav class="crumb">${parts.map(([h, l]) => (h ? `<a href="${h}">${esc(l)}</a>` : `<span>${esc(l)}</span>`)).join("<span>／</span>")}</nav>`;
+const crumb = (...parts) => `<nav class="crumb">${parts.filter(Boolean).map(([h, l]) => (h ? `<a href="${h}">${esc(l)}</a>` : `<span>${esc(l)}</span>`)).join("<span>／</span>")}</nav>`;
+// 先生のページ・評価・共有の画面の道しるべ：トップ／大学／学部／先生（学部の一覧・大学へすぐ移れるように。スマホでは上の検索欄の代わり）
+const deptCrumb = (p, u) => (p && p.dept ? ["#dept." + u.id + "~" + encodeURIComponent(p.dept), dName(p.dept, p.uni)] : null);
 const notFound = () => `<div class="notice"><b>${esc(t("profNotFound"))}</b> <a href="#home">${esc(t("backSearch"))}</a></div>`;
 const loginLink = () => ` <a href="#login">${esc(t("loginBtn"))}</a>`;
 
@@ -504,7 +529,7 @@ function renderProf(app, pid) {
   const hex = S.ISADMIN ? need("hexams:" + pid, () => L.hiddenExams(pid)) : null;
   const examList = Array.isArray(exams) && Array.isArray(hex) && hex.length ? [...exams, ...hex].sort((a, b) => b.year - a.year || new Date(b.created_at) - new Date(a.created_at)) : exams;
   app.innerHTML = `
-  ${crumb(["#home", t("top")], ["#u." + u.id, uName(u)], [null, pName(p)])}
+  ${crumb(["#home", t("top")], ["#u." + u.id, uName(u)], deptCrumb(p, u), [null, pName(p)])}
   <section class="ph">
     <div>
       <div class="score"><span class="n ${cls(s.n ? s.q : null)}">${s.n ? s.q.toFixed(1) : "—"}</span><span class="of">/ 5</span></div>
@@ -513,7 +538,7 @@ function renderProf(app, pid) {
       ${alt ? `<div class="altname">${esc(alt)}</div>` : ""}
       <p class="pmeta">${p.dept ? `<a href="#dept.${esc(u.id)}~${encodeURIComponent(p.dept)}" title="${esc(t("deptListOf", dName(p.dept, p.uni)))}">${esc(dName(p.dept, p.uni))}</a>` : esc(t("deptUnset"))}　<a href="#school.${esc(u.id)}" title="${esc(t("schoolEvalOf", uName(u)))}">${esc(uName(u))}</a></p>
       ${s.n ? `<div class="figs"><div><b>${s.again != null ? s.again + "%" : "—"}</b><span>${esc(t("again"))}</span></div><div><b>${s.d.toFixed(1)}</b><span>${esc(t("diff5"))}</span></div></div>` : ""}
-      <div class="row" style="margin-top:20px">${S.AUTH === "in" ? `<a class="btn solid ratebtn" href="#rate.${esc(pid)}">${esc(t("rateThis"))}</a><a class="btn" href="#exam.${esc(pid)}">${esc(t("shareExam"))}</a>` : `<div class="notice">${esc(t("needLoginRate"))}${loginLink()}</div>`}</div>
+      <div class="row" style="margin-top:20px">${S.AUTH === "in" ? `<a class="btn solid ratebtn" href="#rate.${esc(pid)}">${esc(t("rateThis"))}</a><a class="btn" href="#exam.${esc(pid)}">${esc(t("shareExam"))}</a>${favBtn(pid)}` : `<div class="notice">${esc(t("needLoginRate"))}${loginLink()}</div>`}</div>
       ${S.ISADMIN ? `<div class="row" style="margin-top:14px">${p.hidden ? `<span class="mark warn">${esc(t("profHiddenNote"))}</span>${adminHide("professors", p.id, null, true)}` : adminHide("professors", p.id, t("adminHidePage"))}</div>` : ""}
       <a class="rmlink" href="#removal.${esc(pid)}">${esc(t("removalFromProf"))}</a>
     </div>
@@ -552,7 +577,7 @@ function drawRevs(p, rs) {
       <div class="sc"><div><small>${esc(t("ov"))}</small><span class="sq ${cls(r.q)}">${r.q.toFixed(1)}</span></div><div><small>${esc(t("diff"))}</small><span class="sq plain">${r.d.toFixed(1)}</span></div></div>
       <div class="bd">
         <div class="l1"><span class="course">${r.hidden ? `<span class="mark warn">${esc(t("hiddenMark"))}</span>` : ""}${esc(cName(r.course))}</span><span class="date">${fmtDate(r.at)}${r.edited ? `<span class="edited">${esc(t("editedMark"))}</span>` : ""}</span></div>
-        <div class="at">${r.again != null ? `<span>${esc(t("again"))}<b>${esc(r.again ? t("yes") : t("no"))}</b></span>` : ""}${r.att != null ? `<span>${esc(t("att"))}<b>${esc(r.att ? t("req") : t("opt"))}</b></span>` : ""}${r.grade ? `<span>${esc(t("grade"))}<b>${esc(G[r.grade] || r.grade)}</b></span>` : ""}</div>
+        <div class="at">${r.again != null ? `<span>${esc(t("again"))}<b>${esc(r.again ? t("yes") : t("no"))}</b></span>` : ""}${r.att != null ? `<span>${esc(t("att"))}<b>${esc(r.att ? t("req") : t("opt"))}</b></span>` : ""}${r.grade ? `<span>${esc(t("grade"))}<b>${esc(isPts(r.grade) ? t("gradePts", r.grade) : G[r.grade] || r.grade)}</b></span>` : ""}</div>
         ${r.text ? trP(r.id, r.text, "note") : ""}${replyHTML(r, replies[r.id], canReply)}
         <div class="ft">${trB(r.id, r.text)}<span class="ftr">${r.mine ? `<span class="mark me">${esc(t("mine"))}</span>${r.hidden ? "" : `<a class="del edl" href="#rate.${esc(p.id)}">${esc(t("edit"))}</a>`}<button class="del" data-del="${esc(r.id)}">${esc(t("del"))}</button>` : r.hidden ? "" : reportBtn("review", r.id)}${S.ISADMIN ? adminHide("reviews", r.id, null, r.hidden) + adminDel("review", r.id) : ""}</span></div>
       </div>
@@ -698,15 +723,15 @@ function renderRate(app, pid) {
   // すでにこの先生のレビューがあるときは、新しく書くのではなく、そのレビューを編集する
   const mine = need("myrev:" + pid, async () => { const { data, error } = await sb.from("reviews").select("id,course,quality,difficulty,would_take_again,attendance_required,grade,body,status").eq("professor_id", pid).eq("user_id", S.MYID).limit(1); if (error) throw error; return data[0] || null; });
   if (mine === undefined) { app.innerHTML = LOADING(); return; }
-  if (mine && mine.status !== "published") { app.innerHTML = `${crumb(["#home", t("top")], ["#p." + pid, pName(p)], [null, t("evalCrumb")])}<div class="notice"><b>${esc(t("editLockedHidden"))}</b></div>${S.ISADMIN ? `<div class="row">${adminHide("reviews", mine.id, null, true)}</div>` : ""}`; return; }
+  if (mine && mine.status !== "published") { const u0 = uniById(p.uni); app.innerHTML = `${crumb(["#home", t("top")], u0 ? ["#u." + u0.id, uName(u0)] : null, u0 ? deptCrumb(p, u0) : null, ["#p." + pid, pName(p)], [null, t("evalCrumb")])}<div class="notice"><b>${esc(t("editLockedHidden"))}</b></div>${S.ISADMIN ? `<div class="row">${adminHide("reviews", mine.id, null, true)}</div>` : ""}`; return; }
   if (!S.form || S.form.kind !== "rate" || S.form.pid !== pid) S.form = mine
-    ? { kind: "rate", pid, editId: mine.id, course: mine.course, q: mine.quality, d: mine.difficulty, again: mine.would_take_again, att: mine.attendance_required, grade: mine.grade || "", text: mine.body || "" }
+    ? { kind: "rate", pid, editId: mine.id, course: mine.course, q: mine.quality, d: mine.difficulty, again: mine.would_take_again, att: mine.attendance_required, grade: mine.grade || "", gradePt: isPts(mine.grade), text: mine.body || "" }
     : { kind: "rate", pid, course: "", q: null, d: null, again: null, att: null, grade: "", text: "" };
   const f = S.form, rs = peek("revs:" + pid);
   const courses = Array.isArray(rs) ? [...new Set(rs.map(r => r.course))] : [];
   const q5 = t("q5"), d5 = t("d5"), G = t("grades");
   app.innerHTML = `
-  ${crumb(["#home", t("top")], ["#u." + u.id, uName(u)], ["#p." + pid, pName(p)], [null, t("evalCrumb")])}
+  ${crumb(["#home", t("top")], ["#u." + u.id, uName(u)], deptCrumb(p, u), ["#p." + pid, pName(p)], [null, t("evalCrumb")])}
   <section class="title"><h1>${esc(f.editId ? t("rateEditTitle", pName(p)) : t("rateTitle", pName(p)))}</h1><p>${esc(f.editId ? t("rateEditLead") : t("rateLead"))} <a href="#guidelines">${esc(t("guideTitle"))}</a></p></section>
   <form id="rf" novalidate style="display:flex;flex-direction:column;gap:20px">
     <div class="sheet">
@@ -716,7 +741,8 @@ function renderRate(app, pid) {
       <div class="q"><span class="lb">${esc(t("diff"))}</span>${marks("f-d", [1, 2, 3, 4, 5].map(k => [String(k), k, d5[k]]), f.d == null ? null : String(f.d))}</div>
       <div class="q"><span class="lb">${esc(t("againQ"))}</span>${chips("f-again", ["1", "0"], f.again == null ? null : f.again ? "1" : "0", v => (v === "1" ? t("yes") : t("no")))}</div>
       <div class="q"><span class="lb">${esc(t("att"))}</span>${chips("f-att", ["1", "0"], f.att == null ? null : f.att ? "1" : "0", v => (v === "1" ? t("req") : t("opt")))}</div>
-      <div class="q"><span class="lb">${esc(t("gradeQ"))}</span>${chips("f-grade", GRADES, f.grade || null, g => (S.LANG === "en" ? `${G[g]}（${g}）` : g))}</div>
+      <div class="q"><span class="lb">${esc(t("gradeQ"))}</span><div style="min-width:0">${chips("f-grade", [...GRADES, "pt"], f.gradePt ? "pt" : f.grade || null, g => (g === "pt" ? t("gradeByPts") : S.LANG === "en" ? `${G[g]}（${g}）` : g))}
+        <div class="ptrow" id="f-ptw" ${f.gradePt ? "" : "hidden"}><input id="f-pts" type="text" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="${esc(t("gradeByPts"))}" value="${esc(isPts(f.grade) ? f.grade : "")}"><span>${esc(t("gradePtsUnit"))}</span></div></div></div>
       <div class="q"><label class="lb" for="f-text">${esc(t("comment"))}<small>${esc(t("commentRule"))}</small></label>
         <div><div class="letter"><textarea id="f-text" maxlength="400" rows="4">${esc(f.text)}</textarea></div><div class="cnt" id="f-cnt"></div></div></div>
     </div>
@@ -727,7 +753,12 @@ function renderRate(app, pid) {
   bindChoice("f-d", v => (f.d = v == null ? null : Number(v)), true);
   bindChoice("f-again", v => (f.again = v == null ? null : v === "1"));
   bindChoice("f-att", v => (f.att = v == null ? null : v === "1"));
-  bindChoice("f-grade", v => (f.grade = v || ""));
+  const ptw = $("#f-ptw"), pts = $("#f-pts");
+  bindChoice("f-grade", v => {
+    f.gradePt = v === "pt"; ptw.hidden = !f.gradePt;
+    if (f.gradePt) { f.grade = isPts(pts.value) ? String(+pts.value) : ""; pts.focus(); } else f.grade = v || "";
+  });
+  pts.oninput = () => { pts.value = pts.value.replace(/\D/g, "").slice(0, 3); f.grade = isPts(pts.value) ? String(+pts.value) : ""; S.form.started = true; };
   $("#f-course").oninput = e => { f.course = e.target.value; f.started = true; };
   const ta = $("#f-text"), cnt = () => { const n = [...ta.value].length; $("#f-cnt").textContent = t("cnt", n, 350); $("#f-cnt").classList.toggle("over", n > 350); };
   ta.oninput = () => { f.text = ta.value; f.started = true; cnt(); }; cnt();
@@ -738,6 +769,7 @@ function renderRate(app, pid) {
     if (!course) return setMsg(t("eCourse"), 1);
     if (!f.q) return setMsg(t("eQ"), 1);
     if (!f.d) return setMsg(t("eD"), 1);
+    if (f.gradePt && !isPts(f.grade)) { $("#f-pts").focus(); return setMsg(t("ePts"), 1); }
     if (len > 350) return setMsg(t("eLong"), 1);
     S.busy = true; const btn = $("#f-sub"); btn.disabled = true; setMsg(len ? t("aiChecking") : t("posting"));
     try {
@@ -1133,7 +1165,7 @@ function renderExamForm(app, pid) {
   const f = S.form, rs = peek("revs:" + pid);
   const courses = Array.isArray(rs) ? [...new Set(rs.map(r => r.course))] : [];
   app.innerHTML = `
-  ${crumb(["#home", t("top")], ["#u." + u.id, uName(u)], ["#p." + pid, pName(p)], [null, t("examCrumb")])}
+  ${crumb(["#home", t("top")], ["#u." + u.id, uName(u)], deptCrumb(p, u), ["#p." + pid, pName(p)], [null, t("examCrumb")])}
   <section class="title"><h1>${esc(f.editId ? t("editExam") : t("shareExam"))}</h1><p class="lead">${esc(f.editId ? t("editExamLead") : t("examLead", pName(p)))}</p>${f.editId ? "" : `<p class="examwarn">${esc(t("examWarn"))}</p>`}</section>
   <form id="ef" novalidate style="display:flex;flex-direction:column;gap:20px">
     <div class="sheet">
@@ -2137,8 +2169,8 @@ function mePage(tb, from) {
 }
 function renderMe(app) {
   if (S.AUTH !== "in") { app.innerHTML = `${crumb(["#home", t("top")], [null, t("me")])}<div class="notice"><b>${esc(t("needLoginRate"))}</b>${loginLink()}</div>`; autoAuth(); return; }
-  const d = need("me", loadMe), claims = need("myclaims", L.myClaims), vps = myVerified();
-  if (d === undefined) { app.innerHTML = LOADING(); return; }
+  const d = need("me", loadMe), claims = need("myclaims", L.myClaims), vps = myVerified(), favs = need("favs", L.favs);
+  if (d === undefined || favs === undefined) { app.innerHTML = LOADING(); return; }
   if (isErr(d)) { app.innerHTML = LOADFAIL(); return; }
   const c = Array.isArray(claims) ? claims[0] : null;
   const ST = { pending: t("stPending"), approved: t("stApproved"), rejected: t("stRejected") };
@@ -2176,6 +2208,7 @@ function renderMe(app) {
   ].sort((a, b) => (a.done - b.done) || (a.at < b.at ? 1 : -1)).map(x => x.html);
   const hiddenMark = r => (r.status === "hidden" ? `・<span class="sub">${esc(t("adminHidden"))}</span>` : "");
   const me = S.ME || {}, google = me.provider === "google";
+  const favList = Array.isArray(favs) ? favs : [];
   const prov = google ? t("meLoginGoogle") : t("meLoginEmail");
   const dt = v => { const x = new Date(v); return v && !isNaN(x) ? `${fmtDate(v)} ${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")}` : "—"; };
   const stat = (n, l) => `<div class="mestat"><b>${n.toLocaleString()}</b><span>${esc(l)}</span></div>`;
@@ -2186,19 +2219,20 @@ function renderMe(app) {
     <dt>${esc(t("meName"))}</dt><dd><div class="meedit" id="me-namebox"><span id="me-name"></span><button type="button" class="linkbtn" id="me-name-edit">${esc(t("meNameEdit"))}</button></div></dd>
     <dt>${esc(t("meEmail"))}</dt><dd><div class="meedit"><span id="me-email"></span>${google ? "" : `<button type="button" class="linkbtn" id="me-email-edit">${esc(t("meEmailChange"))}</button>`}</div>${me.newEmail ? `<p class="small sub" id="me-newemail"></p>` : ""}</dd>
     <dt>${esc(t("meLoginBy"))}</dt><dd>${esc(prov)}</dd>
-    ${google ? "" : `<dt>${esc(t("pwL"))}</dt><dd><div class="meedit"><span>••••••••••</span><button type="button" class="linkbtn" id="me-pw-edit">${esc(t("mePwChange"))}</button></div></dd>`}
+    <dt>${esc(t("pwL"))}</dt><dd><div class="meedit">${google && !me.hasPw ? `<span class="sub">${esc(t("mePwNone"))}</span><button type="button" class="linkbtn" id="me-pw-set">${esc(t("mePwSet"))}</button>` : `<span>••••••••••</span><button type="button" class="linkbtn" id="me-pw-edit">${esc(t("mePwChange"))}</button>`}</div></dd>
     <dt>${esc(t("meSince"))}</dt><dd>${esc(me.created ? fmtDate(me.created) : "—")}</dd>
     <dt>${esc(t("meLast"))}</dt><dd>${esc(dt(me.last))}</dd>
     ${c && !(c.status === "pending" && !c.email_verified_at) ? `<dt>${esc(t("meClaim"))}</dt><dd>${esc(ST[c.status] || "")}</dd>` : ""}
   </dl></section>
   <section class="mesec"><h2>${esc(t("meStats"))}</h2><div class="mestats">${stat(d.rv.length, t("meReviews"))}${stat(d.sc.length, t("meSchools"))}${stat(d.ex.length, t("meExams"))}${stat(d.nPf, t("meAddedProfs"))}${stat(d.nUn, t("meAddedUnis"))}</div></section>
+  ${sec(t("meFavs"), favList.length, favList.length ? mlist(favList.map(f => { const pr = f.professors; const u = pr && uniById(pr.university_id); return `<li><a href="#p.${esc(f.professor_id)}">${esc(pr ? pName({ name: pr.name, en: pr.name_en }) : "—")}</a><span class="sub small">${esc([pr && pr.dept ? dName(pr.dept, pr.university_id) : "", u ? uName(u) : ""].filter(Boolean).join("・"))}</span><button class="del" data-unfav="${esc(f.professor_id)}">${esc(t("unfav"))}</button></li>`; })) : `<p class="sub small">${esc(t("meFavsNone"))}</p>`)}
   ${sec(t("meReviews"), d.rv.length, d.rv.length ? mlist(d.rv.map(r => `<li><a href="#p.${esc(r.professor_id)}">${esc(pn(r.professor_id))}</a><span class="sub small">${esc(r.course)}・${Number(r.quality).toFixed(1)}・${fmtDate(r.created_at)}${hiddenMark(r)}</span><button class="del" data-mdel="review|${esc(r.id)}">${esc(t("del"))}</button></li>`)) : none)}
   ${sec(t("meSchools"), d.sc.length, d.sc.length ? mlist(d.sc.map(r => { const u = uniById(r.university_id); const avg = SCATS.reduce((a, [k]) => a + r[k], 0) / SCATS.length; return `<li><a href="#school.${esc(r.university_id)}">${esc(u ? uName(u) : "—")}</a><span class="sub small">${avg.toFixed(1)}・${fmtDate(r.created_at)}${hiddenMark(r)}</span><button class="del" data-mdel="school|${esc(r.id)}">${esc(t("del"))}</button></li>`; })) : none)}
   ${sec(t("meExams"), d.ex.length, d.ex.length ? mlist(d.ex.map(x => `<li><a href="#p.${esc(x.professor_id)}">${esc(pn(x.professor_id))}</a><span class="sub small">${esc(x.course)}・${x.year}${hiddenMark(x)}</span><button class="del" data-mdel="exam|${esc(x.id)}">${esc(t("del"))}</button></li>`)) : none)}
   ${sec(t("meAddedUnis"), d.nUn, d.un.length ? addedList("universities", d.un, d.nUn) : none)}
   ${sec(t("meAddedProfs"), d.nPf, d.pf.length ? addedList("professors", d.pf, d.nPf) : none)}
   ${sec(t("meRequests"), d.nRep + d.nRem, `<p class="small">${esc(t("meReported", d.nRep))}　${esc(t("meRemovals", d.nRem))}</p>${d.nRep + d.nRem ? mlist(reqRows) : ""}`)}
-  <section class="mesec"><h2>${esc(t("signOut"))}</h2><div class="mebtn"><button class="btn" id="me-out">${esc(t("signOut"))}</button></div></section>
+  <section class="mesec"><h2>${esc(t("signOut"))}</h2><div class="mebtn"><button class="btn" id="me-out">${esc(t("signOut"))}</button><button class="btn" id="me-out-others">${esc(t("signOutOthers"))}</button></div><p class="sub small">${esc(t("signOutOthersNote"))}</p></section>
   <section class="mesec danger"><h2>${esc(t("leaveTitle"))}</h2><div class="mebtn"><button class="btn" id="me-leave">${esc(t("leave"))}</button></div></section>`;
   $("#me-name").textContent = (S.ME && S.ME.name) || t("signedIn");
   app.querySelectorAll(".memore").forEach(b => (b.onclick = () => {
@@ -2253,6 +2287,13 @@ function renderMe(app) {
   if (ne) { ne.textContent = t("meEmailPending", me.newEmail) + " "; const cb = document.createElement("button"); cb.type = "button"; cb.className = "linkbtn"; cb.textContent = t("emEnterCode"); cb.onclick = () => openEmailCode(me.newEmail); ne.appendChild(cb); }
   const ee = $("#me-email-edit"); if (ee) ee.onclick = openEmailChange;
   const pe = $("#me-pw-edit"); if (pe) pe.onclick = openPwChange;
+  const ps = $("#me-pw-set"); if (ps) ps.onclick = openPwSet;
+  $("#me-out-others").onclick = async () => {
+    if (!(await askConfirm({ title: t("signOutOthers"), body: t("signOutOthersNote"), ok: t("signOutOthersOk"), danger: false }))) return;
+    const { error } = await sb.auth.signOut({ scope: "others" });
+    toast(error ? t("signOutOthersFail") : t("signOutOthersDone"));
+  };
+  app.querySelectorAll("[data-unfav]").forEach(b => (b.onclick = () => toggleFav(b.dataset.unfav, false)));
   $("#me-name-edit").onclick = () => editName();
 
 }
@@ -2274,6 +2315,47 @@ function editName() {
 }
 /* マイページ：メールアドレスの変更（新しいアドレスに確認のメールを送る） */
 /* マイページ：パスワードの変更（メールアドレスで登録した人だけ）。今のパスワードで本人か確かめてから変える */
+/* 気になる先生の保存（マイページの「保存した先生」に出る） */
+function favBtn(pid) {
+  const favs = need("favs", L.favs); if (!Array.isArray(favs)) return "";
+  const on = favs.some(f => f.professor_id === pid);
+  return `<button type="button" class="btn favbtn" data-fav="${esc(pid)}" aria-pressed="${on}">${esc(on ? t("favOn") : t("favOff"))}</button>`;
+}
+async function toggleFav(pid, on) {
+  if (S.busy || !S.MYID) return; S.busy = true;
+  try {
+    const { error } = on ? await sb.from("favorites").insert({ user_id: S.MYID, professor_id: pid }) : await sb.from("favorites").delete().eq("user_id", S.MYID).eq("professor_id", pid);
+    if (error && !(on && error.code === "23505")) return toast(t("saveFail"));
+    invalidate("favs"); toast(on ? t("favAdded") : t("favRemoved")); render();
+  } finally { S.busy = false; }
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-fav]"); if (b) toggleFav(b.dataset.fav, b.getAttribute("aria-pressed") !== "true"); });
+/* Google で登録した人が、メールアドレスとパスワードでもログインできるように、パスワードを設定する */
+function openPwSet() {
+  const v = modal(`<form class="mbox auth-card" novalidate><h2>${esc(t("mePwSet"))}</h2><p class="small sub">${esc(t("mePwSetLead"))}</p>
+    ${pwField("pw-new", "new-password", t("pwNewL"))}${pwRuleList()}${pwField("pw-new2", "new-password", t("pw2L"))}
+    <button class="btn solid wide" type="submit">${esc(t("newPwSave"))}</button><div class="msg" id="ps-msg" aria-live="polite"></div></form>`);
+  const form = v.querySelector("form"), msg = v.querySelector("#ps-msg"), setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
+  const email = (S.ME && S.ME.email) || "";
+  bindPwUi(v, () => email);
+  v.querySelector("#pw-new").focus();
+  form.onsubmit = async e => {
+    e.preventDefault(); if (S.busy) return;
+    const pw = v.querySelector("#pw-new").value, pw2 = v.querySelector("#pw-new2").value;
+    S.busy = true;
+    try {
+      busyOn(form, t("pwChecking"));
+      const okPw = await checkNewPw(pw, pw2, email, setMsg);
+      if (!okPw) { busyOff(form); return; }
+      busyOn(form, t("saving2"));
+      const { data, error } = await sb.auth.updateUser({ password: pw, data: { has_pw: true } });
+      busyOff(form);
+      if (error) return setMsg(authErr(error, 0, "pw"), 1);
+      if (data && data.user) setMe(data.user);
+      v.close(); toast(t("mePwSetDone")); invalidate("me"); render();
+    } finally { S.busy = false; }
+  };
+}
 function openPwChange() {
   const v = modal(`<form class="mbox auth-card" novalidate><h2>${esc(t("mePwChange"))}</h2>
     ${pwField("pw-cur", "current-password", t("pwCurL"))}
@@ -2994,6 +3076,8 @@ function setMe(u) {
   S.ME = {
     name: md.display_name || md.full_name || md.name || u.email || "", hasName: !!String(md.display_name || md.full_name || md.name || "").trim(), provider: (u.app_metadata && u.app_metadata.provider) || "email",
     email: u.email || "", newEmail: u.new_email || "", created: u.created_at || "", last: u.last_sign_in_at || "",
+    // パスワードを持っているか（メールで登録した人、または Google で登録したあとにパスワードを設定した人）
+    hasPw: ((u.app_metadata && u.app_metadata.providers) || []).includes("email") || !!md.has_pw,
   };
 }
 async function applySession(session) {
@@ -3013,7 +3097,7 @@ async function applySession(session) {
     }
     try { localStorage.removeItem("kohyo.agreed"); sessionStorage.removeItem("kohyo.agreed"); } catch {}
   }
-  invalidate("myver", "myrep", "myclaims", "me", "admin", "revs", "replies", "exams", "school", "hrevs", "hexams", "hschool", "myrev");
+  invalidate("myver", "myrep", "myclaims", "me", "admin", "revs", "replies", "exams", "school", "hrevs", "hexams", "hschool", "myrev", "favs");
   renderAuth(); render();
 }
 function applyTheme(v) {
