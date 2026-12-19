@@ -6,7 +6,7 @@ import { checkAdblock } from "./ads.js";
 import {
   sb, configured, S, t, $, esc, str, intIn, norm, flip, fmtDate, cls, hasJa, toast, rememberUni,
   uName, uPref, pName, pAlt, dName, cName, profMatches, sameProf, uniMatches, sameUni,
-  need, peek, invalidate, isErr, onDataLoaded, L, api, errText, SCATS, rowToUni, rowToProf,
+  need, peek, pendingCount, invalidate, isErr, onDataLoaded, L, api, errText, SCATS, rowToUni, rowToProf,
 } from "./core.js";
 
 const GRADES = ["秀", "優", "良", "可", "不可"];
@@ -88,7 +88,11 @@ function applyScroll(last) {
 window.addEventListener("hashchange", () => {
   const nv = route().v;
   // トップへ戻ったとき、開いたままのページが古い版なら、新しい版を読み込み直す（/ を開いたときと同じ画面にする）
-  if (nv === "home" && Date.now() - (S.staleAt || 0) > 60e3) { S.staleAt = Date.now(); appIsStale().then(s => { if (s) location.replace(location.pathname + location.search); }); }
+  // （確かめているあいだと、読み込み直すあいだは、待ち時間の表示を出す）
+  if (nv === "home" && Date.now() - (S.staleAt || 0) > 60e3) {
+    S.staleAt = Date.now(); nbHold++; nbSync();
+    appIsStale().then(s => { if (s) location.replace(location.pathname + location.search); else { nbHold--; nbSync(); } });
+  }
   if (nv === "admin") invalidate("admin");
   if (nv === "me") invalidate("me", "myclaims");
   if (nv === "faculty") invalidate("myclaims");
@@ -97,8 +101,14 @@ window.addEventListener("hashchange", () => {
   curKey = histKey();
   wantY = back && SCR[curKey] ? SCR[curKey] : null; wantUntil = Date.now() + 1600;
   if (back && wantY) S.animNext = false;
-  render();
-  if (wantY == null) window.scrollTo(0, 0); else [50, 150, 400, 900].forEach(ms => setTimeout(applyScroll, ms)), setTimeout(() => applyScroll(true), 1500);
+  // 先に「読み込んでいます…」を画面に出せるようにしてから描く（描くのに時間がかかっても、止まって見えないように）
+  nbHold++; nbSync();
+  afterPaint(() => {
+    try {
+      render();
+      if (wantY == null) window.scrollTo(0, 0); else [50, 150, 400, 900].forEach(ms => setTimeout(applyScroll, ms)), setTimeout(() => applyScroll(true), 1500);
+    } finally { nbHold--; nbSync(); }
+  });
 });
 
 /* 今いるページと同じリンクを押したときは、入力中の内容を消して先頭から描き直す
@@ -141,8 +151,16 @@ function renderAuth() {
   const a = $("#auth");
   if (S.AUTH === "loading") { a.textContent = t("loading"); return; }
   if (S.AUTH === "in") {
-    a.innerHTML = `<a class="melink" href="#me" title="${esc(t("me"))}"><b></b></a>`;
+    // ログイン中は、名前を押すと「マイページ」「ログアウト」を選べるようにする（一般的なサイトのアカウントのメニューと同じ）
+    a.innerHTML = `<div class="pd acct"><button type="button" class="pd-btn" id="acct-btn" aria-haspopup="menu" aria-expanded="false"><b></b></button>
+      <ul class="pd-list" id="acct-list" role="menu" hidden><li><a role="menuitem" href="#me">${esc(t("me"))}</a></li><li><button type="button" role="menuitem" id="acct-out">${esc(t("signOut"))}</button></li></ul></div>`;
     a.querySelector("b").textContent = (S.ME && S.ME.name) || t("signedIn");
+    const btn = a.querySelector("#acct-btn"), list = a.querySelector("#acct-list");
+    const open = o => { list.hidden = !o; btn.setAttribute("aria-expanded", String(o)); };
+    btn.onclick = e => { e.stopPropagation(); const o = list.hidden; closeAllPd(); open(o); };
+    if (!renderAuth.closer) { renderAuth.closer = true; pdClosers.push(() => { const l = $("#acct-list"), b2 = $("#acct-btn"); if (l) { l.hidden = true; b2.setAttribute("aria-expanded", "false"); } }); }
+    list.querySelector("a").onclick = () => open(false);
+    a.querySelector("#acct-out").onclick = async () => { open(false); await sb.auth.signOut(); toast(t("signedOut")); go("home"); };
     return;
   }
   a.innerHTML = `<a class="btn sm" href="#login">${esc(t("loginBtn"))}</a><a class="btn sm solid mhide" href="#signup">${esc(t("signupBtn"))}</a>`;
@@ -185,6 +203,7 @@ function render() {
   fn(app, r.id);
   applyScroll();
   focusPostLater();
+  nbSync();
 }
 // データが届いたときの描き直し（入力中の画面は書き換えない）
 function rerenderSafe() {
@@ -195,7 +214,30 @@ function rerenderSafe() {
   if (S.form && ["rate", "add", "srate", "exam", "removal", "adduni", "faculty"].includes(v) && S.form.started) return;
   render();
 }
-onDataLoaded(rerenderSafe);
+onDataLoaded(() => { rerenderSafe(); nbSync(); });
+
+/* 待ち時間の表示：画面を切り替えた直後や、データを読み込んでいるのに画面に「読み込んでいます」が出ていないときに、
+   画面の上の方に小さく「読み込んでいます…」を出す（0.3秒以内に終わるときは、CSS で見えないままにして、ちらつかせない） */
+var nbHold = 0, NB = null;
+function nbSync() {
+  const on = nbHold > 0 || (pendingCount() > 0 && !document.querySelector("#app .loading") && !document.querySelector(".gbusy"));
+  if (on) {
+    if (!NB) { NB = document.createElement("div"); NB.className = "navbusy"; NB.setAttribute("role", "status"); NB.setAttribute("aria-live", "polite"); NB.innerHTML = `<div class="lbar" aria-hidden="true"><i></i></div><span></span>`; }
+    clearTimeout(nbSync.off); NB.lastChild.textContent = t("loading");
+    if (!NB.isConnected) document.body.appendChild(NB);
+  } else if (NB && NB.isConnected) {
+    // 読み込みが続けて起こるときに点滅しないよう、消すのは少し待ってから
+    clearTimeout(nbSync.off); nbSync.off = setTimeout(() => { if (!(nbHold > 0 || pendingCount() > 0 && !document.querySelector("#app .loading"))) NB.remove(); }, 200);
+  }
+}
+// 画面に一度描かれてから実行する（バックグラウンドのタブでも止まらないよう、0.1秒後にも試す）
+function afterPaint(f) {
+  let done = false; const g = () => { if (!done) { done = true; f(); } };
+  requestAnimationFrame(() => setTimeout(g, 0)); setTimeout(g, 100);
+}
+// 読み込み中の画面では、トップと同じく、下の欄は色の帯だけが見えるようにする（:has が使えないブラウザ向けの印）
+const markLoading = () => document.body.classList.toggle("is-loading", !!document.querySelector("#app .loading"));
+new MutationObserver(markLoading).observe(document.getElementById("app"), { childList: true, subtree: true }); markLoading();
 
 const crumb = (...parts) => `<nav class="crumb">${parts.map(([h, l]) => (h ? `<a href="${h}">${esc(l)}</a>` : `<span>${esc(l)}</span>`)).join("<span>／</span>")}</nav>`;
 const notFound = () => `<div class="notice"><b>${esc(t("profNotFound"))}</b> <a href="#home">${esc(t("backSearch"))}</a></div>`;
@@ -2127,8 +2169,8 @@ function renderMe(app) {
   ${sec(t("meAddedUnis"), d.nUn, d.un.length ? addedList("universities", d.un, d.nUn) : none)}
   ${sec(t("meAddedProfs"), d.nPf, d.pf.length ? addedList("professors", d.pf, d.nPf) : none)}
   ${sec(t("meRequests"), d.nRep + d.nRem, `<p class="small">${esc(t("meReported", d.nRep))}　${esc(t("meRemovals", d.nRem))}</p>${d.nRep + d.nRem ? mlist(reqRows) : ""}`)}
-  <section class="mesec danger"><h2>${esc(t("leaveTitle"))}</h2><div class="mebtn"><button class="btn" id="me-leave">${esc(t("leave"))}</button></div></section>
-  <section class="mesec"><h2>${esc(t("signOut"))}</h2><div class="mebtn"><button class="btn" id="me-out">${esc(t("signOut"))}</button></div></section>`;
+  <section class="mesec"><h2>${esc(t("signOut"))}</h2><div class="mebtn"><button class="btn" id="me-out">${esc(t("signOut"))}</button></div></section>
+  <section class="mesec danger"><h2>${esc(t("leaveTitle"))}</h2><div class="mebtn"><button class="btn" id="me-leave">${esc(t("leave"))}</button></div></section>`;
   $("#me-name").textContent = (S.ME && S.ME.name) || t("signedIn");
   app.querySelectorAll(".memore").forEach(b => (b.onclick = () => {
     const ul = b.previousElementSibling, rest = [...ul.querySelectorAll("[data-more]")];
@@ -2233,19 +2275,31 @@ function openPwChange() {
   };
 }
 function openEmailChange() {
-  const v = modal(`<form class="mbox" novalidate><h2>${esc(t("emChangeTitle"))}</h2>
+  // 一般的なサイトと同じく、メールアドレスを変えるときは、今のパスワードで本人であることを確かめる
+  const v = modal(`<form class="mbox auth-card" novalidate><h2>${esc(t("emChangeTitle"))}</h2>
     <label class="lb small" for="em-new"><b>${esc(t("emNewL"))}</b></label><input id="em-new" type="email" class="box" autocomplete="email" maxlength="120" spellcheck="false" autocapitalize="off">
-    <div class="row"><button class="btn solid" type="submit" id="em-send">${esc(t("emSend"))}</button></div><div class="msg" id="em-msg" aria-live="polite"></div></form>`);
+    ${pwField("pw-cur", "current-password", t("pwCurL"))}
+    <button class="btn solid wide" type="submit" id="em-send">${esc(t("emSend"))}</button><div class="msg" id="em-msg" aria-live="polite"></div></form>`);
   const f = v.querySelector("form"), msg = v.querySelector("#em-msg"), setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
+  const myEmail = (S.ME && S.ME.email) || "";
+  bindPwUi(v, () => myEmail);
   v.querySelector("#em-new").focus();
   f.onsubmit = async e => {
-    e.preventDefault();
-    const em = v.querySelector("#em-new").value.trim();
+    e.preventDefault(); if (S.busy) return;
+    const em = v.querySelector("#em-new").value.trim(), cur = v.querySelector("#pw-cur").value;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return setMsg(t("eEmail"), 1);
-    if (S.ME && em.toLowerCase() === String(S.ME.email).toLowerCase()) return setMsg(t("emSame"), 1);
-    const btn = v.querySelector("#em-send"); btn.disabled = true;
-    const { error } = await sb.auth.updateUser({ email: em }, { emailRedirectTo: location.origin + location.pathname });
-    btn.disabled = false;
+    if (em.toLowerCase() === myEmail.toLowerCase()) return setMsg(t("emSame"), 1);
+    if (!cur) return setMsg(t("ePwEmpty"), 1);
+    const btn = v.querySelector("#em-send"); btn.disabled = true; S.busy = true;
+    let error;
+    try {
+      busyOn(f, t("verifying"));
+      const chk = await sb.auth.signInWithPassword({ email: myEmail, password: cur });
+      if (chk.error) { busyOff(f); return setMsg(t("eCurPw"), 1); }
+      busyOn(f, t("sending"));
+      ({ error } = await sb.auth.updateUser({ email: em }, { emailRedirectTo: location.origin + location.pathname }));
+      busyOff(f);
+    } finally { S.busy = false; if (btn.isConnected) btn.disabled = false; }
     if (error) return setMsg(authErr(error), 1);
     f.innerHTML = `<h2>${esc(t("emChangeTitle"))}</h2><div class="notice"><b></b></div><div class="row"><button class="btn" type="button" data-close>${esc(t("close"))}</button></div>`;
     f.querySelector("b").textContent = t("emSent", em);

@@ -796,3 +796,25 @@ label.small[for="all-dept"]{font-weight:700;color:var(--sub)}
 .marks{gap:6px 8px}
 /* 狭い画面では、フッターの列名がリンクより大きくならないように */
 .fcol h2{font-size:clamp(10.5px,2.8vw,13px)}
+
+/* ===== 2026-12-19 修正 ===== */
+/* 切り替え（言語・評価の種類・アカウント）の一覧：ボタンと同じく丸みのある形にし、ボタンから少し離して出す */
+.pd-list{margin:6px 0 0;padding:6px;border:1px solid var(--rule);border-radius:18px;background:var(--paper);box-shadow:0 8px 24px rgba(0,0,0,.12);min-width:100%;left:0;right:auto}
+.pd-list li+li button,.pd-list li+li a{border-top:0}
+.pd-list button,.pd-list a{display:block;width:100%;text-align:left;background:none;border:0;border-radius:var(--r-pill);padding:8px 14px;font-size:15px;color:var(--ink);text-decoration:none;cursor:pointer;white-space:nowrap}
+.pd-list button:hover,.pd-list a:hover{background:var(--faint)}
+.pd-list button[aria-selected="true"]{font-weight:700;background:color-mix(in srgb,var(--ink) 8%,var(--paper))}
+/* アカウントのメニュー（ヘッダーの名前）：言語の切り替えと同じ形。一覧は右端にそろえる */
+.acct .pd-btn{height:34px;padding:0 14px;max-width:11em}
+.acct .pd-btn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.acct .pd-list{left:auto;right:0;min-width:10em}
+/* ポップアップ：上の余白を含めて、必ず画面の中に収める（入りきらないときは中をスクロール） */
+.modal{--mtop:max(16px,min(8vh,64px));padding:calc(var(--mtop) + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain}
+.mbox{max-height:calc(100vh - var(--mtop) - 16px);max-height:calc(100svh - var(--mtop) - 16px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+.authmodal .mbox.authm,.docmodal .mbox.docm{height:min(780px,calc(100vh - var(--mtop) - 16px));height:min(780px,calc(100svh - var(--mtop) - 16px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)));max-height:none}
+/* 読み込み中の画面も、トップと同じく、下の欄は3色の帯だけが見えるようにする */
+#app:has(.loading),body.is-loading #app{min-height:calc(100vh - var(--hdr, 64px) - 38px);min-height:calc(100svh - var(--hdr, 64px) - 38px)}
+/* 待ち時間の表示（画面の切り替え・読み込み中）：0.3秒たっても終わらないときだけ見えるようにする */
+.navbusy{position:fixed;left:50%;top:calc(var(--hdr, 64px) + 14px);transform:translateX(-50%);z-index:9000;display:flex;align-items:center;gap:10px;padding:8px 16px;border-radius:var(--r-pill);background:var(--paper);border:1px solid var(--rule);box-shadow:0 6px 20px rgba(0,0,0,.12);font-size:14px;font-weight:600;color:var(--sub);white-space:nowrap;pointer-events:none;opacity:0;will-change:opacity;animation:nbin .15s ease .3s forwards}
+.navbusy .lbar{width:72px}
+@keyframes nbin{to{opacity:1}}

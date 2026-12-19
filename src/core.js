@@ -74,6 +74,8 @@ export function need(key, loader) {
   return undefined;
 }
 export const peek = key => cache.get(key);
+// 読み込み中のデータの数（待ち時間の表示に使う）
+export const pendingCount = () => pending.size;
 export function invalidate(...prefixes) { for (const k of [...cache.keys()]) if (prefixes.some(p => k === p || k.startsWith(p + ":"))) cache.delete(k); }
 export const isErr = v => v && v.error === true && !Array.isArray(v);
 
