@@ -890,3 +890,11 @@ form.mbox > h2 + .lb{margin-top:4px!important}
 .ptrow{display:flex;align-items:center;gap:8px;margin-top:12px}
 .ptrow input{width:5em;text-align:right}
 .ptrow span{color:var(--sub);font-size:15px}
+/* 選んだ状態で大きさが変わって横の選択肢がずれないように（全ページ共通）：
+   枠の太さ・余白・文字の太さは変えず、内側の線（box-shadow）と薄い塗りで「選んだ」ことを示す */
+.chips button[aria-pressed="true"]{border-width:1px;padding:6px 12px;font-weight:inherit;box-shadow:inset 0 0 0 1px var(--ink)}
+.mk .o{box-sizing:border-box}
+.mk[aria-pressed="true"] .o{border-width:1.5px;box-shadow:inset 0 0 0 1px var(--ink)}
+.favbtn[aria-pressed="true"]{box-shadow:inset 0 0 0 1px var(--ink)}
+/* ポップアップの左右：スクロールバーの場所を両側にとって、中身が左に寄らないようにする */
+.mbox{scrollbar-gutter:stable both-edges}

@@ -101,6 +101,9 @@
 - 投稿は編集でき、「編集済み」と表示。編集前は `post_edits` に残る。
 - 自動要約（`summarize`）はレビューの内容が変わったときだけ作り直し、レビューが2件未満なら出さない。
 - 教員の本人確認：大学のメールアドレスに確認コード → 管理者が承認。本人確認済みの表示は出さず、先生の返信にだけ「本人」と表示する。
+  - 「本人」になるのは**申し込んだログインアカウント**。大学のメールアドレスはコードを受け取るためだけに使う（ログインのメールアドレスと違ってよい）。管理画面のカードには両方を出す（「本人になるアカウント」「確認に使った大学のメールアドレス」）。
+  - 2026-12-19 の確認：承認済みは「Daa Faaaa」先生 ← haruhinho0708@gmail.com のアカウント（大学のメールアドレス kunieda.haruhi.24@shizuoka.ac.jp で確認）。kunieda.haruhi.24@shizuoka.ac.jp でログインするアカウントは別のアカウントで、申請していない。
+  - データベースで必ず守る（20261219b_security.sql）：本人確認済みの印（faculty_verified）は承認済みの申請があるときだけ付く／申請が承認でなくなる・消える（退会で消える）と印も自動で外れる／返信は承認済みの先生が自分のページのレビューにだけ、自分で書いたレビューには不可／本人確認済みの先生は自分のレビューを書けない。承認の操作は「申請を承認に → 印を付ける」の順。
 - 管理画面：
   - 通報・削除依頼・本人確認の申請・非表示の一覧。すべて同じカードの形（`admCard`）、日時は `fmtDT`、絞り込みと並べ替え（`admFilter/admTools`）。
   - 状態は「未対応／対応済み」を手動で切り替える。切り替えも経歴に残る（admin_log の action：hidden/deleted/kept/restored/done/reopened）。
@@ -109,7 +112,7 @@
 - マイページ：
   - 追加した先生・大学は、20件までは「もっと見る」で全部。20件を超えたときだけ、管理画面と同じ下線の形の名前検索。
   - 自分の通報・削除依頼：対象・結果（確認中／非表示になりました／削除されました／確認しました（変更なし））・種類と日付・選んだ理由（または依頼した内容）。結果は RPC `my_request_outcomes`。
-  - メール登録の人はパスワード変更ができる。退会は「退会する」と入力してから。退会すると投稿も消え、完了画面（#bye）が出る。
+  - メール登録の人はパスワード変更ができる。退会は、本人確認（パスワード。Google だけの人はメールの確認コード＝Magic link or OTP の文面）と「退会する」の入力のあとで。サーバー（delete-account）は、トークンの amr の時刻が10分以内でなければ断る（reauth_required）。退会すると投稿も消え、完了画面（#bye）が出る。
 
 ### 表示
 
@@ -129,9 +132,18 @@
 - RPC `my_request_outcomes()`：本人の通報・削除依頼の結果だけを返す。
 - `universities.name_en`：添付 CSV の211校（全部登録済みだった）、NIC-Japan（大学改革支援・学位授与機構。英語名は文部科学省「全国大学一覧」による）の英語名で869校、公式サイト等で個別確認した6校を登録。出典は `supabase/data/`。
 
+### Supabase の設定（2026-12-19 に作業者が変更）
+
+- メールの文面：Change email address（6桁のコード）、Magic link or OTP（本人確認のコード。退会のとき）を日本語＋英語に。
+- 通知メールを有効に：Password changed、Email address changed（日本語＋英語）。
+- Email：パスワードは10文字以上・英字と数字の両方（サーバーでも同じ決まり）。Secure email change はオン（今と新しいメールアドレスの両方でコードを確認。画面は対応済み）。Secure password change・Require current password はオフ（画面側で今のパスワードを確かめている）。
+- 過去問のファイルは、公開中のもの・自分のもの・管理者だけが見られる（storage の exams_files_read）。
+
 ### Supabase の SQL の実行方法（作業者がブラウザから行う場合）
 
 SQL Editor で `window.monaco.editor.getModels()[0].setValue(sql)` → `.monaco-editor textarea` にフォーカス → Ctrl+Enter。
+結果の表は見えている行しか読めないので、`string_agg(..., E'\n')` で1行にまとめて読む。
+メールの文面の編集は、`editor.executeEdits` で中身を入れたあと、実際のキー入力を1回（Backspace など）してから、保存ボタンを JavaScript で `click()` する（右下のお知らせが保存ボタンに重なっていることがある）。
 「Potential issue detected」が出たら Run query。結果は `[role=gridcell]` から読む。
 長い SQL は、リポジトリに push してから raw.githubusercontent.com の該当コミットの URL から fetch して入れると、打ち直さずに済む。
 
@@ -163,8 +175,8 @@ SQL Editor で `window.monaco.editor.getModels()[0].setValue(sql)` → `.monaco-
 4. **SMTP の値の扱い**
    依頼者には「SMTP のログイン名（〜@smtp-brevo.com）は Brevo でいつでも見られるので控えなくてよい。SMTP キー（xsmtpsib-…）は Supabase に保存済みで、失くしても Brevo で作り直して入れ直せばよい。残すならパスワード管理アプリに」と案内済み。
 
-6. **メールアドレス変更のメール文面（依頼者の作業）**
-   画面はコードの方式にした（2026-12-19）。Supabase の Authentication → Emails → Templates の「Change email address」に `{{ .Token }}` を入れてもらう必要がある（入れるまでは、コードの入ったメールが届かない）。
+6. **退会したアカウントの本人確認の扱い（依頼者の判断待ち）**
+   今は退会すると申請も本人確認の印も消え、管理画面からも消える。作業者の提案は「個人情報（メールアドレス）は消し、管理者の経歴にだけ『退会したアカウントの本人確認（○○先生）を取り消し』を残す」。
 
 5. **広告（AdSense）**：まだ入れていない。入れるときは `docs/SETUP.md` の「7. 広告」と `src/ads.js` の説明に従い、CSP に配信元を足す。
 

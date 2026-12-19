@@ -157,6 +157,10 @@ export function errText(e) {
   if (c === "invalid_file" || c === "invalid_images") return t("badFile");
   if (c === "locked_reported") return t("editLockedRep");
   if (c === "locked_hidden") return t("editLockedHidden");
+  if (c === "self_review") return t("eSelfReview");
+  if (c === "own_review") return t("eOwnReply");
+  if (c === "forbidden") return t("eNotVerified");
+  if (c === "reauth_required") return t("eReauth");
   if (c === "23505") return t("dupReview");
   return t("postFail");
 }

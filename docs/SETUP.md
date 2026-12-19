@@ -39,13 +39,15 @@
    - ログインはメールアドレスとパスワードで行います。新規登録とパスワード再設定では、メールに届く**6桁の確認コード**を入力します（メールのリンクでは入りません）。
    - Email OTP Length：**6**
    - Email OTP Expiration：**3600** 秒（1時間）
+   - Minimum password length：**10**、Password requirements：**Letters and digits**（サイトの決まりと同じ。サーバーでも確かめる）
+   - Secure email change：**オン**（今のメールアドレスと新しいメールアドレスの両方でコードを確認）
 3. **Authentication → Emails → SMTP Settings**（カスタム SMTP）：Supabase 標準のメール送信は1時間に数通しか送れないため、Brevo を使います。
    - Host：`smtp-relay.brevo.com`　Port：`587`
    - Username：Brevo の「SMTP & API」画面に出る SMTP のログイン名（`〜@smtp-brevo.com`）
    - Password：Brevo で作った SMTP キー（`xsmtpsib-…`。**秘密**。依頼者本人が入力）
    - Sender email：`senseiscorre@gmail.com`　Sender name：`Sensei 評価`
    - 送信元のアドレスは、Brevo の「Senders」で確認済みにしておきます。
-4. **Authentication → Emails → Templates**：「Confirm signup」と「Reset password」の文面に、確認コード `{{ .Token }}` を日本語・英語で入れます（設定済み）。
+4. **Authentication → Emails → Templates**：「Confirm sign up」「Reset password」「Change email address」「Magic link or OTP」（退会のときの本人確認）の文面に、確認コード `{{ .Token }}` を日本語・英語で入れます（設定済み）。「Password changed」「Email address changed」の通知も、日本語・英語の文面で有効にしてあります。
 5. **Google でのログイン**
    1. Google Cloud Console（console.cloud.google.com）でプロジェクトを作成
    2. 「APIとサービス → OAuth 同意画面」を作成（アプリ名 Sensei 評価、外部、公開）
@@ -139,7 +141,7 @@
 
 コードの更新でデータベースの変更が必要になったときは、`supabase/migrations/` に SQL ファイルを追加します。Supabase の SQL Editor で、まだ実行していないファイルの中身を貼り付けて Run してください。
 
-- **2026-12-19 時点で、`supabase/migrations/` のファイルはすべて実行済みです。**
+- **2026-12-19 時点で、`supabase/migrations/` のファイルはすべて実行済みです（20261219_grade_points_favorites.sql と 20261219b_security.sql を含む）。**
 - 基本的に何度実行しても大丈夫なように作ってあります。ただし `20261027b_delete_no_english.sql` は英語名のない先生を**削除する**一度きりの処理なので、もう一度実行しないでください。
 - 長い SQL は、リポジトリに push してから raw.githubusercontent.com の該当コミットの URL を開いて中身をコピーすると、打ち直さずに済みます。
 

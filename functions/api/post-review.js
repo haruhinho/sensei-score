@@ -16,6 +16,9 @@ export const onRequestPost = handler(async ({ request, env }) => {
   const grade = GRADES.includes(gs) ? gs : /^(100|[1-9]?\d)$/.test(gs) ? String(+gs) : null;
   const prof = await db(env, `professors?id=eq.${professorId}&status=eq.active&select=id`);
   if (!prof.length) return fail("not_found", 404);
+  // 本人確認済みの先生は、自分についてのレビューを書けない（データベースの reviews_self_guard でも止める）
+  const self = await db(env, `faculty_verified?professor_id=eq.${professorId}&user_id=eq.${user.id}&select=professor_id`);
+  if (self.length) return fail("self_review", 403);
   // 編集：自分のレビューだけ。通報されて運営が確認中のあいだは編集できない（中身を差し替えられないように）
   let before = null;
   if (b.editId) {

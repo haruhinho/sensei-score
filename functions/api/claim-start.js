@@ -30,7 +30,7 @@ export const onRequestPost = handler(async ({ request, env, waitUntil }) => {
       db(env, `professors?id=eq.${pid}&university_id=eq.${encodeURIComponent(uni)}&select=id`),
       db(env, `faculty_verified?professor_id=eq.${pid}&select=professor_id`),
       db(env, `faculty_claims?user_id=eq.${user.id}&status=neq.rejected&select=id,status,email_verified_at`),
-      db(env, `faculty_claims?email=ilike.${encodeURIComponent(email)}&status=eq.approved&select=id`),
+      db(env, `faculty_claims?email=eq.${encodeURIComponent(email)}&status=eq.approved&select=id`),   // 小文字にそろえて保存しているので完全一致で調べる（% などの記号で別のアドレスに当たらないように）
     ]);
     if (!prof.length) return fail("not_found", 404);
     if (ver.length) return fail("already_verified", 409);

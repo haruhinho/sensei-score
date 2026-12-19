@@ -593,7 +593,8 @@ function drawRevs(p, rs) {
 /* ---------- 先生からの返信 ---------- */
 function replyHTML(r, x, canReply) {
   if (x) return `<div class="reply"><div class="rh"><b>${esc(t("replyFrom"))}</b><span class="mark ok">${esc(t("selfMark"))}</span><span class="date">${fmtDate(x.at)}</span>${x.mine ? `<button class="del" data-rdel="${esc(r.id)}">${esc(t("delReply"))}</button>` : ""}</div>${trP("rp_" + r.id, x.text)}${trB("rp_" + r.id, x.text)}</div>`;
-  if (canReply) return `<div><button class="btn sm" data-reply="${esc(r.id)}" data-rprof="${esc(r.profId)}">${esc(t("reply"))}</button></div>`;
+  // 自分で書いたレビューには返信できない（先生ご本人の投稿は認めていないため）
+  if (canReply && !r.mine) return `<div><button class="btn sm" data-reply="${esc(r.id)}" data-rprof="${esc(r.profId)}">${esc(t("reply"))}</button></div>`;
   return "";
 }
 document.addEventListener("click", async e => {
@@ -723,6 +724,7 @@ function renderRate(app, pid) {
   // すでにこの先生のレビューがあるときは、新しく書くのではなく、そのレビューを編集する
   const mine = need("myrev:" + pid, async () => { const { data, error } = await sb.from("reviews").select("id,course,quality,difficulty,would_take_again,attendance_required,grade,body,status").eq("professor_id", pid).eq("user_id", S.MYID).limit(1); if (error) throw error; return data[0] || null; });
   if (mine === undefined) { app.innerHTML = LOADING(); return; }
+  if ((myVerified() || []).includes?.(pid)) { app.innerHTML = `${crumb(["#home", t("top")], ["#p." + pid, pName(p)], [null, t("evalCrumb")])}<div class="notice"><b>${esc(t("eSelfReview"))}</b></div>`; return; }
   if (mine && mine.status !== "published") { const u0 = uniById(p.uni); app.innerHTML = `${crumb(["#home", t("top")], u0 ? ["#u." + u0.id, uName(u0)] : null, u0 ? deptCrumb(p, u0) : null, ["#p." + pid, pName(p)], [null, t("evalCrumb")])}<div class="notice"><b>${esc(t("editLockedHidden"))}</b></div>${S.ISADMIN ? `<div class="row">${adminHide("reviews", mine.id, null, true)}</div>` : ""}`; return; }
   if (!S.form || S.form.kind !== "rate" || S.form.pid !== pid) S.form = mine
     ? { kind: "rate", pid, editId: mine.id, course: mine.course, q: mine.quality, d: mine.difficulty, again: mine.would_take_again, att: mine.attendance_required, grade: mine.grade || "", gradePt: isPts(mine.grade), text: mine.body || "" }
@@ -2473,23 +2475,57 @@ function openEmailCode(newEmail) {
   emailCodeStep(v, v.querySelector("form"), newEmail, (S.ME && S.ME.email) || "");
 }
 function openLeave() {
+  // 退会の前に、本人であることを確かめる（一般的なサイトと同じ）。
+  // パスワードがある人は今のパスワード、Google だけで登録した人はメールに届く確認コード。
+  // サーバーでも「直前（10分以内）に本人確認したログイン」でなければ退会させない
+  const me = S.ME || {}, email = me.email || "", usePw = !!me.hasPw;
   const v = modal(`<form class="mbox auth-card" novalidate><h2>${esc(t("leaveTitle"))}</h2><p>${esc(t("leaveLead2"))}</p>
+    ${usePw ? pwField("lv-pw", "current-password", t("leavePwL"))
+      : `<label class="lb small" for="lv-code"><b>${esc(t("leaveCodeL"))}</b></label>
+    <div class="coderow"><input id="lv-code" class="box codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" spellcheck="false"><button type="button" class="btn" id="lv-send">${esc(t("leaveSendCode"))}</button></div>
+    <p class="small sub" id="lv-sent" hidden></p>`}
     <label class="lb small" for="lv-word"><b>${esc(t("leaveTypeL", t("leaveWord")))}</b></label><input id="lv-word" type="text" class="box" autocomplete="off" maxlength="20" spellcheck="false">
-    <div class="row"><button class="btn danger" type="submit" id="lv-go" disabled>${esc(t("leaveConfirm"))}</button></div><div class="msg" id="lv-msg"></div></form>`);
-  // 押し間違いで退会しないよう、決まった言葉を入力したときだけ押せるようにする
-  const form = v.querySelector("form"), word = v.querySelector("#lv-word"), go2 = v.querySelector("#lv-go"), okWord = () => word.value.normalize("NFKC").trim() === t("leaveWord");
-  word.oninput = () => (go2.disabled = !okWord()); word.focus();
+    <div class="row"><button class="btn danger" type="submit" id="lv-go" disabled>${esc(t("leaveConfirm"))}</button></div><div class="msg" id="lv-msg" aria-live="polite"></div></form>`);
+  const form = v.querySelector("form"), word = v.querySelector("#lv-word"), go2 = v.querySelector("#lv-go"), msg = v.querySelector("#lv-msg");
+  const setMsg = (m, ng) => { msg.textContent = m; msg.classList.toggle("ng", !!ng); };
+  const okWord = () => word.value.normalize("NFKC").trim() === t("leaveWord");
+  const proof = () => (usePw ? v.querySelector("#lv-pw").value : v.querySelector("#lv-code").value);
+  const sync = () => (go2.disabled = !okWord() || !proof());
+  word.oninput = sync;
+  if (usePw) { bindPwUi(v, () => email); v.querySelector("#lv-pw").addEventListener("input", sync); v.querySelector("#lv-pw").focus(); }
+  else {
+    const code = v.querySelector("#lv-code"), send = v.querySelector("#lv-send"), sent = v.querySelector("#lv-sent");
+    code.oninput = () => { code.value = code.value.replace(/\D/g, "").slice(0, 6); sync(); };
+    const tick = () => { if (!send.isConnected) return; const left = codeLeft(); send.disabled = left > 0; send.textContent = left > 0 ? t("cResendIn", left) : t("leaveSendCode"); if (left > 0) setTimeout(tick, 1000); };
+    tick();
+    send.onclick = async () => {
+      if (codeLeft() > 0 || S.busy) return;
+      S.busy = true; busyOn(form, t("sending"));
+      const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
+      busyOff(form); S.busy = false;
+      if (error) return setMsg(authErr(error), 1);
+      codeMark(); tick(); sent.hidden = false; sent.textContent = t("leaveCodeSent", email); setMsg(""); code.focus();
+    };
+    send.focus();
+  }
   form.onsubmit = async e => {
-    e.preventDefault(); if (!okWord() || S.busy) return; const msg = v.querySelector("#lv-msg");
-    S.busy = true; v.dataset.req = "1"; busyOn(form, t("leaving"));
+    e.preventDefault(); if (!okWord() || !proof() || S.busy) return;
+    S.busy = true; v.dataset.req = "1";
     try {
-      // 退会すると、投稿（レビュー・大学の評価・過去問・資料・返信）もすべて削除する
+      // 1) 本人確認（新しいログインになり、サーバーはその時刻で「直前に確認した」かを確かめる）
+      busyOn(form, t("verifying"));
+      const r = usePw ? await sb.auth.signInWithPassword({ email, password: proof() })
+        : await sb.auth.verifyOtp({ email, token: proof(), type: "email" });
+      if (r.error) { busyOff(form); v.dataset.req = ""; return setMsg(usePw ? t("eCurPw") : codeErr(r.error, Date.now()), 1); }
+      if (r.data && r.data.session) S.SESSION = r.data.session;
+      // 2) 退会（投稿もすべて削除）
+      busyOn(form, t("leaving"));
       await api("delete-account", { deletePosts: true });
       try { localStorage.removeItem("kohyo.uni"); } catch {}
       // 先に完了の画面へ移ってから、ログアウトする（ログインのポップアップを出さない）
       S.byeDone = true; v.dataset.req = ""; v.close(); go("bye");
-      await sb.auth.signOut().catch(() => {});
-    } catch { busyOff(form); v.dataset.req = ""; msg.textContent = t("postFail"); msg.classList.add("ng"); }
+      await sb.auth.signOut({ scope: "local" }).catch(() => {});
+    } catch (err) { busyOff(form); v.dataset.req = ""; setMsg(err && err.code === "reauth_required" ? t("eReauth") : t("postFail"), 1); }
     finally { S.busy = false; }
   };
 }
@@ -2523,7 +2559,8 @@ async function loadAdmin() {
     get("exams", "id,professor_id,course,memo,status,user_id,created_at", ids("exam")),
   ]);
   // 通報された投稿を書いた人（名前とメールアドレス。管理者だけが見られる）
-  const uids = [...new Set([...tr, ...ts, ...te].map(r => r.user_id).concat(lg.data.map(l => l.author_id)).filter(Boolean))], users = {};
+  // 本人確認を申し込んだアカウントも（どのログインアカウントが「本人」になるのかを、確認に使った大学のメールアドレスと分けて見せる）
+  const uids = [...new Set([...tr, ...ts, ...te].map(r => r.user_id).concat(lg.data.map(l => l.author_id), cl.data.map(c => c.user_id)).filter(Boolean))], users = {};
   if (uids.length) { const { data: us } = await sb.rpc("admin_user_info", { ids: uids }); (us || []).forEach(u => (users[u.id] = u)); }
   const pids = [...new Set([...tr, ...te, ...cl.data, ...rem.data, ...hr.data, ...he.data].map(r => r.professor_id).filter(Boolean))];
   const names = {};
@@ -2597,7 +2634,7 @@ function renderAdmin(app) {
     st: ST[c.status], stCls: c.status === "approved" ? "ok" : c.status === "pending" ? "warn" : "",
     title: `${n ? pName(n) : "—"}（${u ? uName(u) : ""}）`, href: "#p." + esc(c.professor_id),
     meta: `${esc(t("admRecv"))} ${fmtDT(c.created_at)}${c.decided_at ? `　${esc(t("admDecided"))} ${fmtDT(c.decided_at)}` : ""}`,
-    rows: [[t("cEmail"), `<span class="sel">${esc(str(c.email, 120))}</span>`], ...(c.title ? [[t("cTitle"), esc(str(c.title, 40))]] : [])],
+    rows: [[t("cAccount"), who(c.user_id)], [t("cEmailUsed"), `<span class="sel">${esc(str(c.email, 120))}</span>`], ...(c.title ? [[t("cTitle"), esc(str(c.title, 40))]] : [])],
     acts: c.status === "pending" ? `<button class="btn sm solid" data-cl="ok|${esc(c.id)}">${esc(t("approve"))}</button><button class="btn sm" data-cl="ng|${esc(c.id)}">${esc(t("reject"))}</button>`
       : c.status === "approved" ? `<button class="btn sm danger" data-cl="ng|${esc(c.id)}">${esc(t("revokeApprove"))}</button>`
       : `<button class="btn sm" data-cl="ok|${esc(c.id)}">${esc(t("approve"))}</button>`,
@@ -2713,11 +2750,11 @@ function renderAdmin(app) {
       : c.status === "approved" ? await askConfirm({ title: t("cfRevoke"), body: t("cfRevokeBody"), ok: t("revokeApprove") })
       : await askConfirm({ title: t("cfReject"), body: "", ok: t("cfRejectOk") });
     if (!ok) return;
-    if (dcs === "ok") { const r = await sb.from("faculty_verified").upsert({ professor_id: c.professor_id, user_id: c.user_id }); if (r.error) return toast(t("reportFail")); }
-    // 承認を取り消すときは、本人確認済みの印も外す
-    else if (c.status === "approved") { const r = await sb.from("faculty_verified").delete().eq("professor_id", c.professor_id).eq("user_id", c.user_id); if (r.error) return toast(t("reportFail")); }
+    // 先に申請を「承認」にしてから、本人確認済みの印を付ける（データベースが、承認済みの申請がない印を受け付けないため）。
+    // 承認を取り消す・却下するときは、データベースが印を自動で外す
     const r2 = await sb.from("faculty_claims").update({ status: dcs === "ok" ? "approved" : "rejected", decided_at: new Date().toISOString() }).eq("id", id);
     if (r2.error) return toast(t("reportFail"));
+    if (dcs === "ok") { const r = await sb.from("faculty_verified").upsert({ professor_id: c.professor_id, user_id: c.user_id }); if (r.error) return toast(t("reportFail")); }
     invalidate("admin", "profs", "prof"); toast(dcs === "ok" ? t("approved") : t("rejectedT")); render();
   }));
 

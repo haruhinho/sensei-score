@@ -761,5 +761,11 @@ Object.assign(T.ja, { favOff:"☆ 保存する", saveFail:"保存できません
 Object.assign(T.en, { favOff:"☆ Save", saveFail:"Could not save. Please try again later.", favOn:"★ Saved", favAdded:"Professor saved", favRemoved:"Removed from saved", unfav:"Remove", meFavs:"Saved professors", meFavsNone:"Use “☆ Save” on a professor's page to keep them here.",
   signOutOthers:"Log out other devices", signOutOthersNote:"Ends every login except this browser (other phones, computers, etc.).", signOutOthersOk:"Log them out", signOutOthersDone:"Logged out of other devices", signOutOthersFail:"Couldn't log out other devices. Please try again later.",
   mePwNone:"Not set (Google login)", mePwSet:"Set a password", mePwSetLead:"After setting one, you can also log in with your email and password.", mePwSetDone:"Password set" });
+Object.assign(T.ja, { eSelfReview:"本人確認済みの先生は、ご自身についてのレビューを書くことはできません。", eOwnReply:"ご自身が書いたレビューには返信できません。", eNotVerified:"返信できるのは、運営が本人確認を承認した先生だけです。", eReauth:"確認の有効期限が切れました。もう一度、パスワード（または確認コード）を入力してください。" });
+Object.assign(T.en, { eSelfReview:"Verified professors can't review themselves.", eOwnReply:"You can't reply to a review you wrote.", eNotVerified:"Only professors whose identity has been approved can reply.", eReauth:"Your confirmation has expired. Please enter your password (or code) again." });
+Object.assign(T.ja, { leavePwL:"本人確認のため、今のパスワード", leaveCodeL:"本人確認のため、メールに届く確認コード", leaveSendCode:"確認コードを送る", leaveCodeSent:e=>`確認コードを ${e} に送りました。迷惑メールのフォルダに届くことがあります。` });
+Object.assign(T.en, { leavePwL:"Your current password (to confirm it's you)", leaveCodeL:"Code sent to your email (to confirm it's you)", leaveSendCode:"Send code", leaveCodeSent:e=>`We sent a code to ${e}. It may land in your spam folder.` });
+Object.assign(T.ja, { cAccount:"本人になるアカウント", cEmailUsed:"確認に使った大学のメールアドレス" });
+Object.assign(T.en, { cAccount:"Account that becomes verified", cEmailUsed:"University email used for the code" });
 export const TERMS_VERSION="2026-10-20";
 export { T, LEGAL, PREFS, ENACTED };
