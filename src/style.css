@@ -735,3 +735,64 @@ p.note{width:fit-content;min-width:min(240px,100%);max-width:min(420px,100%);min
 .coderow{flex-wrap:nowrap;gap:clamp(8px,3vw,16px)}
 .coderow .codein{flex:0 1 220px;width:auto;min-width:0}
 .coderow .btn{flex:none}
+/* ===== 案2：丸・四角・下線の使い分け（2026-12-19 試作） =====
+   丸（ピル形・円）……押すもの（ボタン、言語、プルダウンを開くボタン、選択肢）
+   四角……………………まとまり・入れ物（ポップアップ、枠のある入力欄、評価の数字、お知らせ、付箋）
+   下線……………………今下線のもの（1行の入力欄、タブ、見出し、リンク）は変えない
+   黒の塗り……………決定ボタンだけ。選んだ状態は「黒い枠＋薄い塗り」にして決定ボタンと区別する */
+:root{--r-pill:999px}
+
+/* 丸：押すもの */
+.btn,#lang-btn,.pd-btn,.chips button{border-radius:var(--r-pill)}
+.btn{padding-inline:20px}
+.chips button[aria-pressed="true"]{background:color-mix(in srgb,var(--ink) 8%,var(--paper));color:var(--ink);border-width:2px;padding:7px 15px}
+.mk .o{width:32px;height:32px}
+.mk[aria-pressed="true"] .o{background:color-mix(in srgb,var(--ink) 10%,var(--paper));color:var(--ink);border-width:2px}
+.toast{border-radius:var(--r-pill);padding-inline:22px}
+
+/* 四角：本人などの小さな印は、枠をやめて薄い地の四角に */
+.mark{border:0;background:var(--faint)}
+.mark.ok{border:0;background:color-mix(in srgb,var(--good) 18%,var(--paper))}
+
+/* ===== 並列の要素の大きさ・色・太さをそろえる（2026-12-19） ===== */
+/* ページの見出し：どのページも同じ大きさ（先生・大学の名前だけは別格） */
+.doc h1{font-size:clamp(26px,5vw,36px);font-family:var(--f-serif)}
+/* 区切りの見出し（ヘルプ・規約・マイページ・教員の方へ・管理）：18px にそろえる（タブと同じ） */
+.doc h2,.mesec h2,.facbox h2,.admh{font-family:var(--f-serif);font-size:18px;font-weight:900}
+/* 小さな見出し（フッターの列名・ヘッダーの欄名）：13px・太字・灰色・字間 .04em */
+.fcol h2{font-size:13px;letter-spacing:.04em}
+#footnote{font-size:13px}
+/* 大きな数字と、その下の説明（先生のページ・マイページ） */
+.mestat b{font-size:28px}
+.mestat span{font-weight:600}
+/* レビューの中の項目（先生・大学で同じ形） */
+.srev .cats b{font-size:17px;font-weight:800}
+.srev .ft,.srev .small.sub.ft{font-size:14px}
+.srev .ft > span:first-child{font-weight:600}
+.edited{font-weight:600}
+/* 本文の大きさ：要約・説明文はレビューやヘルプの本文と同じ 16px／フォームの説明は 15px */
+.sum ol{font-size:16px}
+.title p.lead{font-size:15px;color:var(--sub)}
+.title p.examwarn{font-size:15px}
+/* 一覧の先生の名前 */
+.rrow .nm{font-size:16px}
+/* 絞り込みの欄：ラベルは太字・灰色、選ぶ欄は同じ大きさと線 */
+label.small[for="all-dept"]{font-weight:700;color:var(--sub)}
+.admsel select,.tabtools select{border:1px solid var(--ink);padding:6px 12px;min-height:38px}
+/* ボタン：大きさに関係なく太字。枠だけのボタンの文字は黒（灰色の文の中でも） */
+.btn.sm,#lang-btn{font-weight:700}
+.btn:where(:not(.solid,.danger)){color:var(--ink)}
+.btn.wide{font-size:16px}
+/* 文字だけの操作（編集・通報・変更する）は灰色にそろえる。削除だけ赤 */
+.del.edl{color:var(--sub)}
+.del.edl:hover,.rep:hover{color:var(--ink)}
+/* 状態の印（マイページ・先生のページ・管理画面）を1つの形に：四角・13px・太字・黒い文字・薄い色の地
+   緑＝済み・表示中／橙＝確認中・未対応・非表示中 */
+.mark,.mk2{display:inline-flex;align-items:center;height:24px;padding:0 8px;font-size:13px;font-weight:700;line-height:1;border:0;color:var(--ink);background:var(--faint);white-space:nowrap}
+.mark.ok,.mk2.ok{color:var(--ink);background:color-mix(in srgb,var(--good) 18%,var(--paper))}
+.mark.warn,.mk2.warn{color:var(--ink);background:color-mix(in srgb,var(--mid) 24%,var(--paper))}
+/* 1〜5の評価：項目が違っても丸の位置が縦にそろうように、幅を同じにする */
+.mk{width:58px;min-width:0}
+.marks{gap:6px 8px}
+/* 狭い画面では、フッターの列名がリンクより大きくならないように */
+.fcol h2{font-size:clamp(10.5px,2.8vw,13px)}

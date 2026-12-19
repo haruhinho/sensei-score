@@ -165,10 +165,10 @@ function render() {
   if (r.v === "uni") rememberUni(r.id);
   if (r.v === "prof" || r.v === "rate" || r.v === "exam") { const p = profById(r.id); if (p) { S.ctxUni = p.uni; S.ctxProf = pName(p); } }
   if (r.v === "school" || r.v === "srate") { S.ctxUni = r.id; S.barMode = "school"; }
-  else if (r.v === "prof" || r.v === "rate") S.barMode = "prof";
+  else if (r.v === "prof" || r.v === "rate" || r.v === "exam") S.barMode = "prof";
   if (r.v === "all") { S.ctxUni = r.id; S.barMode = "prof"; }
   if (r.v === "dept" || r.v === "find") { S.ctxUni = r.id; S.barMode = "prof"; if (r.v === "find") { S.ctxProf = r.q; rememberUni(r.id); } }
-  $("#bar").hidden = !["prof", "rate", "school", "srate", "dept", "find", "all"].includes(r.v);
+  $("#bar").hidden = !["prof", "rate", "exam", "school", "srate", "dept", "find", "all"].includes(r.v);
   applyMode(); syncBar();
   // ヘッダーの高さは、検索バーの表示・非表示を決めたあとで測る（前の画面の検索バーの分だけトップが短くならないように）
   const hd = document.querySelector("header.top"); if (hd) document.documentElement.style.setProperty("--hdr", hd.offsetHeight + "px");
@@ -2443,7 +2443,7 @@ function renderAdmin(app) {
 
   app.innerHTML = `${crumb(["#home", t("top")], [null, t("adminTitle")])}
   <section class="title"><h1>${esc(t("adminTitle"))}</h1></section>
-  <section><div class="tabs"><button aria-selected="true">${esc(t("adminSearch"))}</button></div>
+  <section><h2 class="admh">${esc(t("adminSearch"))}</h2>
     <p class="small">${esc(t("adminSearchLead"))}</p>
     <input id="adm-q" class="line" type="search" autocomplete="off" placeholder="${esc(t("adminSearchPh"))}" style="font-size:16px;border-bottom-width:1px">
     <div class="small" id="adm-res"></div>
@@ -2452,19 +2452,19 @@ function renderAdmin(app) {
   <section>${tabs("reports", t("adminReports"), [["open", t("admOpen"), rpOpen.length], ["done", t("admDone"), rpDone.length]])}${admTools("reports", [["review", K.review], ["exam", K.exam], ["school", K.school], ["reply", K.reply]], true)}${reportsHTML}</section>
   <section>${tabs("removals", t("adminRemovals"), [["open", t("admOpen"), rmOpen.length], ["done", t("admDone"), rmDone.length]])}${admTools("removals", Object.keys(SC).map(k => [k, SC[k]]))}${removalsHTML}</section>
   <section>${tabs("hidden", t("hiddenProfsTitle"), HK.map(([k, l]) => [k, l, hdAll.filter(h => h.kind === k).length]))}${admTools("hidden")}${hiddenHTML}</section>
-  <section><div class="tabs"><button aria-selected="true">${esc(t("importTitle"))}</button></div>
+  <section><h2 class="admh">${esc(t("importTitle"))}</h2>
     <p class="small">${esc(t("importLead"))}</p>
     <div class="row"><input type="file" id="imp-file" accept=".csv,text/csv"><label class="agree"><input type="checkbox" id="imp-short">${esc(t("importShort"))}</label></div>
     <div class="row"><button class="btn sm solid" id="imp-run" disabled>${esc(t("importRun"))}</button><span class="msg" id="imp-msg"></span></div>
   </section>
-  <section><div class="tabs"><button aria-selected="true">${esc(t("pimpTitle"))}</button></div>
+  <section><h2 class="admh">${esc(t("pimpTitle"))}</h2>
     <p class="small">${esc(t("pimpLead"))}</p>
     <p class="small sub">${esc(t("pimpCols"))}</p>
     <div class="row"><input type="file" id="pimp-file" accept=".csv,text/csv" multiple></div>
     <div class="row"><button class="btn sm solid" id="pimp-run" disabled>${esc(t("importRun"))}</button><span class="msg" id="pimp-msg"></span></div>
     <div class="small" id="pimp-detail"></div>
   </section>
-  <section><div class="tabs"><button aria-selected="true">${esc(t("uimpTitle"))}</button></div>
+  <section><h2 class="admh">${esc(t("uimpTitle"))}</h2>
     <p class="small">${esc(t("uimpLead"))}</p>
     <div class="row"><input type="file" id="uimp-file" accept=".csv,text/csv"></div>
     <div class="row"><button class="btn sm solid" id="uimp-run" disabled>${esc(t("importRun"))}</button><span class="msg" id="uimp-msg"></span></div>
