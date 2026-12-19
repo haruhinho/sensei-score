@@ -121,7 +121,12 @@ function paintStatic() {
   document.title = t("brand");
   $("#brand").textContent = t("brand");
   $("#footnote").textContent = t("foot");
-  document.querySelectorAll("[data-fl]").forEach(a => (a.textContent = t(a.dataset.fl)));
+  // フッターの項目は、幅が狭いときも語の途中では改行しない（区切ってよい位置だけ <wbr> を入れる）
+  const FBR = ["プライバシー|ポリシー", "評価|ガイドライン", "利用者情報の|外部送信に|ついて", "著作権|ポリシー", "削除依頼|（先生・大学関係者の方へ）"];
+  document.querySelectorAll("[data-fl]").forEach(a => {
+    const txt = t(a.dataset.fl), br = FBR.find(x => x.replace(/\|/g, "") === txt);
+    if (br) a.innerHTML = br.split("|").map(esc).join("<wbr>"); else a.textContent = txt;
+  });
   $("#fcopy").textContent = t("copy"); $("#fmark").textContent = t("brand");
   $("#lab-uni").textContent = t("uni"); $("#lab-prof").textContent = t("prof"); $("#lab-school").textContent = t("uni");
   $("#mode-btn").setAttribute("aria-label", t("modeAria"));
